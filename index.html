@@ -7,7 +7,6 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script>
     tailwind.config = {
       theme: {
@@ -17,7 +16,7 @@
           },
           colors: {
             srpGreen: {
-              DEFAULT: '#007A33',
+              DEFAULT: '#0d3a1e',
               dark: '#005C26',
               deep: '#00471D',
               soft: '#EBF6EF',
@@ -66,6 +65,16 @@
       box-shadow: 0 6px 14px -3px rgba(15, 23, 42, 0.22);
       filter: brightness(1.04);
     }
+
+   
+    .brand h1 {
+    margin: 0;
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: clamp(1.15rem, 2.2vw, 1.6rem);
+    letter-spacing: 0.08em;
+    color: #EAAA00;
+    font-weight: 800;
+  }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
