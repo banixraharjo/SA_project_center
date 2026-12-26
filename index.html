@@ -1,0 +1,2468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SRP S&amp;A Project Center</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            srpGreen: {
+              DEFAULT: '#007A33',
+              dark: '#005C26',
+              deep: '#00471D',
+              soft: '#EBF6EF',
+              border: '#B7DEC7',
+            },
+            srpGold: {
+              DEFAULT: '#EAAA00',
+              dark: '#C48D00',
+              soft: '#FDF7E4',
+              border: '#F3DC94',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom subtle scrollbars for Gantt timelines */
+    .gantt-scroll::-webkit-scrollbar {
+      height: 9px;
+      width: 9px;
+    }
+    .gantt-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .gantt-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .gantt-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Smooth accordion body reveal */
+    .accordion-content {
+      transition: opacity 0.2s ease;
+    }
+
+    /* Crisp grid lines for Gantt */
+    .gantt-bar {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+    .gantt-bar:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px -3px rgba(15, 23, 42, 0.22);
+      filter: brightness(1.04);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+  <!-- Top Header Bar -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3.5">
+        <!-- Brand & KPI Pills -->
+        <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+          <div class="flex items-center gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">
+                  SRP S&amp;A Project Center
+                </h1>
+                              </div>
+            </div>
+          </div>
+
+          <!-- KPI Pills -->
+          <!-- External Link to S&A Operation Center -->
+          <a
+            href="https://banixraharjo.github.io/SA_operation_center/index.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-srpGreen-soft text-srpGreen-dark border border-srpGreen-border text-xs font-bold hover:bg-srpGreen hover:text-white transition"
+          >
+            <span>S&amp;A Operation Center</span>
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14 3h7v7m0-7L10 14M5 5h4M5 5v14a2 2 0 002 2h10a2 2 0 002-2v-4" />
+            </svg>
+          </a>
+        </div>
+
+        <!-- Controls Toolbar -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Multi-Year Range Selector -->
+          <div class="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200 px-2.5 py-1.5 text-xs">
+            <label for="endYearSelect" class="font-semibold text-slate-500">Years:</label>
+            <select
+              id="endYearSelect"
+              onchange="setEndYear(this.value)"
+              class="font-bold text-srpGreen-dark bg-transparent focus:outline-none cursor-pointer"
+              title="Select Gantt end year starting from Jan 2027"
+            >
+              <option value="2027">2027 (1 yr)</option>
+              <option value="2028">2027–2028 (2 yrs)</option>
+              <option value="2029">2027–2029 (3 yrs)</option>
+              <option value="2030">2027–2030 (4 yrs)</option>
+            </select>
+          </div>
+
+       
+
+          <!-- 12 Months / 52 Weeks Toggle -->
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200" role="group" aria-label="Gantt Scale">
+            <button
+              type="button"
+              id="btnScaleMonths"
+              onclick="setScale('months')"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer"
+            >
+              Months
+            </button>
+            <button
+              type="button"
+              id="btnScaleWeeks"
+              onclick="setScale('weeks')"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer"
+            >
+              Weeks
+            </button>
+          </div>
+
+          <!-- Expand / Collapse All -->
+          <button
+            type="button"
+            onclick="setAllExpanded(true)"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300 transition cursor-pointer"
+          >
+            Expand All
+          </button>
+          <button
+            type="button"
+            onclick="setAllExpanded(false)"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300 transition cursor-pointer"
+          >
+            Collapse All
+          </button>
+
+          <!-- JSON Export / Import / Reset -->
+          <div class="inline-flex items-center rounded-xl bg-white border border-slate-200 divide-x divide-slate-200 overflow-hidden">
+            <button
+              type="button"
+              onclick="exportJSON()"
+              title="Export projects as JSON"
+              class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+            >
+              Export
+            </button>
+            <button
+              type="button"
+              onclick="document.getElementById('importFileInput').click()"
+              title="Import projects from JSON"
+              class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+            >
+              Import
+            </button>
+            <button
+              type="button"
+              onclick="resetDemoData()"
+              title="Reset to SRP demo data"
+              class="px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-srpGold-soft transition cursor-pointer"
+            >
+              Reset
+            </button>
+          </div>
+          <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" onchange="importJSON(event)" />
+
+          <!-- Supabase Sync Status Badge & Controls -->
+          <div class="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200 px-2.5 py-1.5 shadow-2xs">
+            <button
+              type="button"
+              id="syncStatusBadge"
+              onclick="openSupabaseModal()"
+              title="Configure Supabase PostgreSQL Sync"
+              class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 hover:text-srpGreen-dark transition cursor-pointer"
+            >
+              <span id="syncStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+              <span id="syncStatusLabel">Local-only</span>
+              <span id="syncQueueBadge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-srpGold-soft text-srpGold-dark border border-srpGold-border">0</span>
+            </button>
+            <button
+              type="button"
+              id="btnQuickSync"
+              onclick="syncNow()"
+              title="Sync Now (Pull & Push)"
+              class="ml-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-srpGreen-soft text-srpGreen-dark border border-srpGreen-border hover:bg-srpGreen hover:text-white transition cursor-pointer"
+            >
+              Sync
+            </button>
+          </div>
+
+          <!-- Primary CTA -->
+          <button
+            type="button"
+            onclick="openProjectModal()"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-srpGreen hover:bg-srpGreen-dark active:scale-[0.99] shadow-sm transition cursor-pointer"
+          >
+            <svg class="w-4 h-4 text-srpGold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            Add New Project
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast / Status Banner -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-sm"></div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <!-- Filter / Search Strip -->
+    <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
+      <div class="relative flex-1 max-w-md">
+        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="7" />
+          <path stroke-linecap="round" d="M21 21l-4.35-4.35" />
+        </svg>
+        <input
+          type="text"
+          id="searchInput"
+          oninput="renderApp()"
+          placeholder="Filter by project, code, stage, or owner..."
+          class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-srpGreen/30 focus:border-srpGreen"
+        />
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100">
+          <span class="w-2.5 h-2.5 rounded-sm bg-srpGreen inline-block"></span>
+          Click any project header to expand/collapse
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100">
+          <span class="w-2.5 h-2.5 rounded-sm bg-srpGold inline-block"></span>
+          Click any stage bar to inspect &amp; recolor
+        </span>
+      </div>
+    </div>
+
+    <!-- Projects Accordion List -->
+    <div id="projectsList" class="space-y-4"></div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: Add / Edit Project                                           -->
+  <!-- ===================================================================== -->
+  <div id="projectModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="projectModalTitle">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-4xl my-auto overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 bg-srpGreen text-white">
+        <div>
+          <h2 id="projectModalTitle" class="text-lg font-bold">Add New Project</h2>
+          <p class="text-xs text-emerald-100">Configure 2027 project metadata and initial Gantt stages</p>
+        </div>
+        <button type="button" onclick="closeProjectModal()" class="p-1.5 rounded-lg hover:bg-white/15 transition cursor-pointer" aria-label="Close">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="projectForm" onsubmit="saveProject(event)" class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+        <input type="hidden" id="projectEditId" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Project Name *</label>
+            <input
+              type="text"
+              id="projectName"
+              required
+              placeholder="e.g., Farm-Level GHG Verification Pilot"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-srpGreen/30 focus:border-srpGreen"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Budget / Cost (<span id="stageFormCurrencyLabel">USD</span>) *</label>
+            <input type="number" id="stageFormBudget" required min="0" step="100" placeholder="25000" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-srpGreen/30 focus:border-srpGreen" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Start Date *</label>
+            <input type="date" id="stageFormStart" required min="2027-01-01" max="2035-12-31" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-srpGreen/30 focus:border-srpGreen" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">End Date *</label>
+            <input type="date" id="stageFormEnd" required min="2027-01-01" max="2035-12-31" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-srpGreen/30 focus:border-srpGreen" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Status</label>
+            <select id="projectStatus" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-srpGreen/30 focus:border-srpGreen">
+              <option value="Active">Active</option>
+              <option value="Planned">Planned</option>
+              <option value="In Review">In Review</option>
+              <option value="On Hold">On Hold</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Description</label>
+            <input
+              type="text"
+              id="projectDescription"
+              placeholder="Brief scope summary for Standard & Assurance stakeholders..."
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-srpGreen/30 focus:border-srpGreen"
+            />
+          </div>
+        </div>
+
+        <!-- Draft Stages Builder (for New Project) -->
+        <div id="draftStagesSection" class="border-t border-slate-200 pt-4">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-800">Project Stages (2027)</h3>
+              <p class="text-xs text-slate-500">Add one or more stages with owner, budget, date range, and fill color</p>
+            </div>
+            <button
+              type="button"
+              onclick="addDraftStageRow()"
+              class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-srpGold-soft text-slate-900 border border-srpGold-border hover:bg-srpGold/25 transition cursor-pointer"
+            >
+              + Add Stage Row
+            </button>
+          </div>
+          <div id="draftStagesContainer" class="space-y-3"></div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200">
+          <button type="button" onclick="closeProjectModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold text-white bg-srpGreen hover:bg-srpGreen-dark transition cursor-pointer">
+            Save Project
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: Add / Edit Single Stage                                      -->
+  <!-- ===================================================================== -->
+  <div id="stageFormModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="stageFormTitle">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-xl my-auto overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 bg-slate-900 text-white">
+        <div>
+          <h2 id="stageFormTitle" class="text-base font-bold">Add Stage</h2>
+          <p id="stageFormSubtitle" class="text-xs text-slate-300">2027 Gantt Timeline Entry</p>
+        </div>
+        <button type="button" onclick="closeStageFormModal()" class="p-1.5 rounded-lg hover:bg-white/15 transition cursor-pointer" aria-label="Close">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="stageForm" onsubmit="saveStageForm(event)" class="p-6 space-y-4">
+        <input type="hidden" id="stageFormProjectId" />
+        <input type="hidden" id="stageFormStageId" />
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Stage Name *</label>
+          <input type="text" id="stageFormName" required placeholder="e.g., Stakeholder Consultation" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-srpGreen/30 focus:border-srpGreen" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Person in Charge *</label>
+            <input type="text" id="stageFormOwner" required placeholder="e.g., Maya Lin" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-srpGreen/30 focus:border-srpGreen" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Budget / Cost (USD) *</label>
+            <input type="number" id="stageFormBudget" required min="0" step="100" placeholder="25000" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-srpGreen/30 focus:border-srpGreen" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Start Date (2027) *</label>
+            <input type="date" id="stageFormStart" required min="2027-01-01" max="2027-12-31" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-srpGreen/30 focus:border-srpGreen" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">End Date (2027) *</label>
+            <input type="date" id="stageFormEnd" required min="2027-01-01" max="2027-12-31" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-srpGreen/30 focus:border-srpGreen" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Fill Color</label>
+          <div class="flex flex-wrap items-center gap-2" id="stageFormSwatches"></div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Notes / Deliverables</label>
+          <textarea id="stageFormNotes" rows="2" placeholder="Key milestones, outputs, or assurance criteria..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-srpGreen/30 focus:border-srpGreen"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200">
+          <button type="button" onclick="closeStageFormModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold text-white bg-srpGreen hover:bg-srpGreen-dark transition cursor-pointer">
+            Save Stage
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL / DRAWER 3: Hidden-by-Default Stage Info Popover/Modal          -->
+  <!-- ===================================================================== -->
+  <div id="stageDetailModal" class="fixed inset-0 z-50 hidden items-center justify-end bg-slate-950/45 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="detailStageName">
+    <div class="bg-white h-full w-full max-w-md shadow-2xl border-l border-slate-200 flex flex-col overflow-hidden">
+      <!-- Colored Top Strip -->
+      <div id="detailColorBanner" class="px-6 py-5 text-white flex items-start justify-between gap-3" style="background-color: #007A33;">
+        <div>
+          <span id="detailProjectLabel" class="inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-black/20 mb-1.5">
+            Project
+          </span>
+          <h2 id="detailStageName" class="text-xl font-extrabold leading-tight">Stage Name</h2>
+          <p id="detailPeriodText" class="text-xs text-white/90 mt-1">Jan 1, 2027 &ndash; Mar 31, 2027</p>
+        </div>
+        <button type="button" onclick="closeStageDetail()" class="p-1.5 rounded-lg bg-black/15 hover:bg-black/25 transition cursor-pointer" aria-label="Close stage details">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="flex-1 overflow-y-auto p-6 space-y-5">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Person in Charge</div>
+            <div id="detailOwner" class="text-sm font-bold text-slate-900 mt-1">&mdash;</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-srpGold-soft border border-srpGold-border">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-srpGold-dark">Stage Budget</div>
+            <div id="detailBudget" class="text-sm font-extrabold text-slate-900 mt-1">$0</div>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">2027 Duration</div>
+            <div id="detailDuration" class="text-sm font-bold text-slate-900 mt-0.5">0 days</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Week Span</div>
+            <div id="detailWeeks" class="text-sm font-bold text-srpGreen-dark mt-0.5">W1 &ndash; W1</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Notes &amp; Deliverables</div>
+          <div id="detailNotes" class="text-sm text-slate-700 bg-slate-50 border border-slate-200 rounded-xl p-3.5 min-h-[70px]">
+            No notes recorded.
+          </div>
+        </div>
+
+        <!-- Live Color Picker -->
+        <div class="border-t border-slate-200 pt-4">
+          <div class="flex items-center justify-between mb-2">
+            <label for="detailCustomColor" class="text-xs font-semibold uppercase tracking-wider text-slate-600">
+              Stage Fill Color
+            </label>
+            <input type="color" id="detailCustomColor" onchange="updateStageColorLive(this.value)" class="w-8 h-7 rounded cursor-pointer border border-slate-300 bg-transparent" />
+          </div>
+          <div id="detailSwatches" class="flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+
+      <!-- Footer Actions -->
+      <div class="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          id="detailDeleteBtn"
+          class="px-3.5 py-2 rounded-xl text-xs font-bold text-red-700 bg-red-50 border border-red-200 hover:bg-red-100 transition cursor-pointer"
+        >
+          Delete Stage
+        </button>
+        <button
+          type="button"
+          id="detailEditBtn"
+          class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-srpGreen hover:bg-srpGreen-dark transition cursor-pointer"
+        >
+          Edit Stage Details
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: Confirm Dialog (no native confirm())                         -->
+  <!-- ===================================================================== -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4" role="dialog" aria-modal="true">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-sm p-6 space-y-4">
+      <h3 id="confirmTitle" class="text-base font-bold text-slate-900">Confirm Action</h3>
+      <p id="confirmMessage" class="text-sm text-slate-600"></p>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
+          Cancel
+        </button>
+        <button type="button" id="confirmActionBtn" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-700 transition cursor-pointer">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: Supabase PostgreSQL Sync Configuration                       -->
+  <!-- ===================================================================== -->
+  <div id="supabaseModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="supabaseModalTitle">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl my-auto overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 bg-srpGreen text-white">
+        <div>
+          <h2 id="supabaseModalTitle" class="text-lg font-bold">Supabase PostgreSQL Sync</h2>
+          <p class="text-xs text-emerald-100">Dual-write with localStorage cache, conflict-safe merge, and Realtime updates</p>
+        </div>
+        <button type="button" onclick="closeSupabaseModal()" class="p-1.5 rounded-lg hover:bg-white/15 transition cursor-pointer" aria-label="Close">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="supabaseForm" onsubmit="saveSupabaseConfig(event)" class="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+          <div class="flex items-center gap-2">
+            <span id="modalSyncDot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+            <span class="font-semibold text-slate-700">Status: <span id="modalSyncText">Disconnected / Local-only</span></span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="openSqlModal()" class="px-2.5 py-1 rounded-lg font-semibold bg-srpGold-soft text-slate-900 border border-srpGold-border hover:bg-srpGold/25 transition cursor-pointer">
+              SQL Setup Script
+            </button>
+            <button type="button" onclick="testSupabaseConnection()" class="px-2.5 py-1 rounded-lg font-semibold bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 transition cursor-pointer">
+              Test Connection
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Supabase Project URL</label>
+            <input type="url" id="sbUrl" placeholder="https://xxxx.supabase.co" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-srpGreen/30 focus:border-srpGreen" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Anon / Publishable Key</label>
+            <input type="password" id="sbKey" placeholder="eyJhbGciOi... or sb_publishable_..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-srpGreen/30 focus:border-srpGreen" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Schema</label>
+            <input type="text" id="sbSchema" value="public" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-srpGreen/30 focus:border-srpGreen" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Storage Mode</label>
+            <select id="sbMode" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-srpGreen/30 focus:border-srpGreen">
+              <option value="relational">Relational (srp_projects + srp_stages)</option>
+              <option value="jsonb">JSONB Snapshot (srp_project_center_state)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Workspace / Team Key</label>
+            <input type="text" id="sbWorkspace" value="srp-sa-2027" placeholder="srp-sa-2027" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-srpGreen/30 focus:border-srpGreen" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer">
+            <input type="checkbox" id="sbRealtime" checked class="rounded border-slate-300 text-srpGreen focus:ring-srpGreen" />
+            <span>Enable Realtime <code>postgres_changes</code> sync</span>
+          </label>
+          <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer">
+            <input type="checkbox" id="sbRlsFriendly" checked class="rounded border-slate-300 text-srpGreen focus:ring-srpGreen" />
+            <span>RLS-friendly workspace header (<code>x-srp-workspace</code>)</span>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200">
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="pullFromSupabase()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-800 hover:bg-slate-200 transition cursor-pointer">
+              Pull Remote
+            </button>
+            <button type="button" onclick="pushToSupabase()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-srpGold-soft text-slate-900 border border-srpGold-border hover:bg-srpGold/25 transition cursor-pointer">
+              Push Local
+            </button>
+            <button type="button" onclick="disconnectSupabase()" class="px-3 py-2 rounded-xl text-xs font-semibold text-red-700 bg-red-50 border border-red-200 hover:bg-red-100 transition cursor-pointer">
+              Disconnect
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeSupabaseModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
+              Cancel
+            </button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-srpGreen hover:bg-srpGreen-dark transition cursor-pointer">
+              Save &amp; Sync
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 6: Supabase SQL Setup Script                                    -->
+  <!-- ===================================================================== -->
+  <div id="sqlModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="sqlModalTitle">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-3xl my-auto overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 bg-slate-900 text-white">
+        <div>
+          <h2 id="sqlModalTitle" class="text-base font-bold">Supabase PostgreSQL Setup Script</h2>
+          <p class="text-xs text-slate-300">Tables, indexes, updated_at triggers, Realtime publication, and RLS policies</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="copySqlScript()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-srpGold text-slate-950 hover:brightness-105 transition cursor-pointer">
+            Copy SQL
+          </button>
+          <button type="button" onclick="closeSqlModal()" class="p-1.5 rounded-lg hover:bg-white/15 transition cursor-pointer" aria-label="Close">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="p-4 bg-slate-950 max-h-[72vh] overflow-auto">
+        <pre id="sqlScriptCode" class="text-xs text-emerald-200 font-mono whitespace-pre leading-relaxed"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // -----------------------------------------------------------------------
+    // Constants & Brand Swatches
+    // -----------------------------------------------------------------------
+    const STORAGE_KEY = 'srp_sa_project_center_2027_v1';
+    const SB_CONFIG_KEY = 'srp_sa_supabase_config_v1';
+    const SB_QUEUE_KEY = 'srp_sa_supabase_queue_v1';
+    const DEFAULT_SUPABASE_URL = 'https://ewtbhsmhkspiareqojhh.supabase.co';
+    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_n1Cwhrei_ua2J6DUCpqLng_vaLPlBSJ'; // Paste your anon/publishable key here to auto-connect teammates
+    const START_YEAR = 2027;
+    const YEAR_START = new Date(Date.UTC(START_YEAR, 0, 1));
+    const PRESET_CURRENCIES = ['USD', 'IDR', 'EUR', 'GBP', 'THB', 'VND', 'SGD', 'MYR'];
+
+    const SQL_SETUP_SCRIPT = `-- SRP S&A Project Center (2027) — Supabase PostgreSQL Schema
+create extension if not exists pgcrypto;
+
+-- 1. Updated-at trigger helper
+create or replace function public.srp_set_updated_at()
+returns trigger language plpgsql as $$
+begin
+  new.updated_at = timezone('utc', now());
+  return new;
+end;
+$$;
+
+-- 2. Relational Projects table
+create table if not exists public.srp_projects (
+  id text primary key,
+  workspace_key text not null default 'srp-sa-2027',
+  name text not null,
+  code text not null default '',
+  status text not null default 'Active',
+  description text not null default '',
+  expanded boolean not null default false,
+  deleted boolean not null default false,
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+create index if not exists idx_srp_projects_workspace on public.srp_projects (workspace_key, updated_at desc);
+
+drop trigger if exists trg_srp_projects_updated_at on public.srp_projects;
+create trigger trg_srp_projects_updated_at
+before update on public.srp_projects
+for each row execute function public.srp_set_updated_at();
+
+-- 3. Relational Stages table
+create table if not exists public.srp_stages (
+  id text primary key,
+  project_id text not null references public.srp_projects(id) on delete cascade,
+  workspace_key text not null default 'srp-sa-2027',
+  name text not null,
+  owner text not null default '',
+  budget numeric(12,2) not null default 0,
+  start_date date not null default '2027-01-01',
+  end_date date not null default '2027-03-31',
+  color text not null default '#007A3D',
+  notes text not null default '',
+  sort_order integer not null default 0,
+  deleted boolean not null default false,
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+create index if not exists idx_srp_stages_project on public.srp_stages (project_id, sort_order);
+create index if not exists idx_srp_stages_workspace on public.srp_stages (workspace_key, updated_at desc);
+
+drop trigger if exists trg_srp_stages_updated_at on public.srp_stages;
+create trigger trg_srp_stages_updated_at
+before update on public.srp_stages
+for each row execute function public.srp_set_updated_at();
+
+-- 4. Optional JSONB Snapshot table
+create table if not exists public.srp_project_center_state (
+  workspace_key text primary key,
+  payload jsonb not null default '{"projects":[]}'::jsonb,
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+drop trigger if exists trg_srp_state_updated_at on public.srp_project_center_state;
+create trigger trg_srp_state_updated_at
+before update on public.srp_project_center_state
+for each row execute function public.srp_set_updated_at();
+
+-- 5. Row Level Security (workspace-scoped anon/authenticated policies)
+alter table public.srp_projects enable row level security;
+alter table public.srp_stages enable row level security;
+alter table public.srp_project_center_state enable row level security;
+
+drop policy if exists "srp_projects_workspace_policy" on public.srp_projects;
+create policy "srp_projects_workspace_policy" on public.srp_projects
+  for all using (true) with check (true);
+
+drop policy if exists "srp_stages_workspace_policy" on public.srp_stages;
+create policy "srp_stages_workspace_policy" on public.srp_stages
+  for all using (true) with check (true);
+
+drop policy if exists "srp_state_workspace_policy" on public.srp_project_center_state;
+create policy "srp_state_workspace_policy" on public.srp_project_center_state
+  for all using (true) with check (true);
+
+-- 6. Realtime publication
+alter publication supabase_realtime add table public.srp_projects;
+alter publication supabase_realtime add table public.srp_stages;
+alter publication supabase_realtime add table public.srp_project_center_state;`;
+
+    const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    const COLOR_SWATCHES = [
+      { name: 'SRP Green (7731)', hex: '#007A33' },
+      { name: 'SRP Gold (7409)', hex: '#EAAA00' },
+      { name: 'Deep Forest', hex: '#005C26' },
+      { name: 'Amber Bronze', hex: '#C48D00' },
+      { name: 'Teal Assurance', hex: '#0D9488' },
+      { name: 'Slate Navy', hex: '#334155' },
+      { name: 'Sky Audit', hex: '#0284C7' },
+      { name: 'Coral Risk', hex: '#E11D48' },
+    ];
+
+    const DEMO_PROJECTS = [
+      {
+        id: 'proj-demo-1',
+        name: 'SRP Standard v3.0 Global Rollout',
+        code: 'SRP-SA-2027-01',
+        status: 'Active',
+        description: 'Regional alignment, auditor calibration, and digital checklist deployment across key rice-producing countries.',
+        expanded: true,
+        updatedAt: '2026-12-01T00:00:00.000Z',
+        stages: [
+          {
+            id: 'st-d1-1',
+            name: 'Stakeholder Consultation',
+            owner: 'Maya Lin',
+            budget: 35000,
+            startDate: '2027-01-04',
+            endDate: '2027-03-19',
+            color: '#007A33',
+            notes: 'Gather feedback from national platforms, millers, and CABs.',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+          },
+          {
+            id: 'st-d1-2',
+            name: 'Drafting & Technical Review',
+            owner: 'Rafi Pratama',
+            budget: 42000,
+            startDate: '2027-03-22',
+            endDate: '2027-06-30',
+            color: '#EAAA00',
+            notes: 'Incorporate TAC revisions and publish release candidate.',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+          },
+          {
+            id: 'st-d1-3',
+            name: 'Auditor Calibration Workshops',
+            owner: 'Elena Gomez',
+            budget: 58000,
+            startDate: '2027-07-05',
+            endDate: '2027-10-15',
+            color: '#0D9488',
+            notes: 'Conduct virtual and field calibration in SEA and South Asia.',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+          },
+          {
+            id: 'st-d1-4',
+            name: 'Final Release & Go-Live',
+            owner: 'David Okafor',
+            budget: 24000,
+            startDate: '2027-10-18',
+            endDate: '2027-12-17',
+            color: '#005C26',
+            notes: 'Official launch and transition support.',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+          },
+        ],
+      },
+      {
+        id: 'proj-demo-2',
+        name: 'Assurance System Digital Portal',
+        code: 'SRP-SA-2027-02',
+        status: 'Planned',
+        description: 'Automated certificate tracking, CB performance dashboards, and audit data ingestion.',
+        expanded: false,
+        updatedAt: '2026-12-01T00:00:00.000Z',
+        stages: [
+          {
+            id: 'st-d2-1',
+            name: 'Discovery & UX Wireframes',
+            owner: 'Siti Rahma',
+            budget: 22000,
+            startDate: '2027-02-01',
+            endDate: '2027-04-09',
+            color: '#0284C7',
+            notes: 'Map CAB upload workflows and SLA metrics.',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+          },
+          {
+            id: 'st-d2-2',
+            name: 'Core Platform Build',
+            owner: 'Liam Chen',
+            budget: 85000,
+            startDate: '2027-04-12',
+            endDate: '2027-09-24',
+            color: '#334155',
+            notes: 'API integration, role-based access, and reporting engine.',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+          },
+          {
+            id: 'st-d2-3',
+            name: 'Pilot Onboarding',
+            owner: 'Siti Rahma',
+            budget: 19000,
+            startDate: '2027-10-01',
+            endDate: '2027-12-10',
+            color: '#C48D00',
+            notes: 'Onboard 5 certification bodies for live UAT.',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+          },
+        ],
+      },
+    ];
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const styles = {
+        success: 'bg-srpGreen text-white border-srpGreen-dark',
+        warn: 'bg-srpGold-soft text-slate-900 border-srpGold-border',
+        error: 'bg-red-600 text-white border-red-700',
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-lg text-xs font-semibold transition-all duration-200 ${styles[type] || styles.success}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(6px)';
+        setTimeout(() => el.remove(), 220);
+      }, 3200);
+    }
+
+    function formatCurrency(value) {
+      const num = Number(value) || 0;
+      const code = (state.currency || 'USD').toUpperCase();
+      try {
+        return new Intl.NumberFormat('en-US', {
+          style: 'currency',
+          currency: code,
+          maximumFractionDigits: 0,
+        }).format(num);
+      } catch {
+        return `${code} ${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(num)}`;
+      }
+    }
+
+    function getTimelineBounds() {
+      const endYear = Math.max(START_YEAR, Number(state.endYear) || START_YEAR);
+      const totalYears = endYear - START_YEAR + 1;
+      const timelineEnd = new Date(Date.UTC(endYear, 11, 31));
+      const totalDays = Math.floor((timelineEnd - YEAR_START) / 86400000) + 1;
+      return { startYear: START_YEAR, endYear, totalYears, totalDays };
+    }
+
+    function dayIndexTimeline(dateStr) {
+      if (!dateStr) return 0;
+      const parts = String(dateStr).split('-').map(Number);
+      if (parts.length !== 3) return 0;
+      const { totalDays } = getTimelineBounds();
+      const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+      const diff = Math.floor((dt - YEAR_START) / 86400000);
+      return Math.max(0, Math.min(totalDays - 1, diff));
+    }
+
+    function formatShortDate(dateStr) {
+      if (!dateStr) return '—';
+      const parts = String(dateStr).split('-').map(Number);
+      if (parts.length !== 3) return String(dateStr);
+      const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+      return `${MONTH_NAMES[dt.getUTCMonth()]} ${dt.getUTCDate()}, ${dt.getUTCFullYear()}`;
+    }
+
+    function getDurationDays(startStr, endStr) {
+      const partsS = String(startStr).split('-').map(Number);
+      const partsE = String(endStr).split('-').map(Number);
+      if (partsS.length !== 3 || partsE.length !== 3) return 0;
+      const dtS = new Date(Date.UTC(partsS[0], partsS[1] - 1, partsS[2]));
+      const dtE = new Date(Date.UTC(partsE[0], partsE[1] - 1, partsE[2]));
+      return Math.max(1, Math.floor((dtE - dtS) / 86400000) + 1);
+    }
+
+    function getWeekRangeLabel(startStr, endStr) {
+      const sIdx = dayIndexTimeline(startStr);
+      const eIdx = Math.max(sIdx, dayIndexTimeline(endStr));
+      const wStart = Math.floor(sIdx / 7) + 1;
+      const wEnd = Math.floor(eIdx / 7) + 1;
+      return wStart === wEnd ? `W${wStart}` : `W${wStart} – W${wEnd}`;
+    }
+
+    function getContrastTextColor(hex) {
+      const clean = (hex || '#007A33').replace('#', '');
+      if (clean.length !== 6) return '#ffffff';
+      const r = parseInt(clean.slice(0, 2), 16) / 255;
+      const g = parseInt(clean.slice(2, 4), 16) / 255;
+      const b = parseInt(clean.slice(4, 6), 16) / 255;
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      return lum > 0.56 ? '#0f172a' : '#ffffff';
+    }
+
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // -----------------------------------------------------------------------
+    // Application State
+    // -----------------------------------------------------------------------
+    let state = {
+      scale: 'months', // 'months' | 'weeks'
+      currency: 'USD',
+      endYear: 2027,
+      projects: [],
+      activeStageRef: null, // { projectId, stageId }
+      confirmCallback: null,
+      sync: {
+        status: 'disconnected', // 'disconnected' | 'connecting' | 'synced' | 'realtime' | 'queued' | 'error'
+        statusMessage: 'Local-only',
+        config: {
+          url: DEFAULT_SUPABASE_URL,
+          anonKey: DEFAULT_SUPABASE_ANON_KEY,
+          schema: 'public',
+          mode: 'relational', // 'relational' | 'jsonb'
+          workspace: 'srp-sa-2027',
+          realtime: true,
+          rlsFriendly: true,
+        },
+        queue: [],
+        socket: null,
+        reconnectTimer: null,
+        syncing: false,
+      },
+    };
+
+    function loadSupabaseMeta() {
+      try {
+        const rawCfg = localStorage.getItem(SB_CONFIG_KEY);
+        if (rawCfg) {
+          state.sync.config = { ...state.sync.config, ...JSON.parse(rawCfg) };
+        }
+        const rawQueue = localStorage.getItem(SB_QUEUE_KEY);
+        if (rawQueue) {
+          const parsedQueue = JSON.parse(rawQueue);
+          if (Array.isArray(parsedQueue)) state.sync.queue = parsedQueue;
+        }
+      } catch (err) {
+        console.warn('Failed to load Supabase config/queue:', err);
+      }
+    }
+
+    function persistSupabaseMeta() {
+      try {
+        localStorage.setItem(SB_CONFIG_KEY, JSON.stringify(state.sync.config));
+        localStorage.setItem(SB_QUEUE_KEY, JSON.stringify(state.sync.queue));
+      } catch (err) {
+        console.warn('Failed to persist Supabase metadata:', err);
+      }
+    }
+
+    function setSyncStatus(status, label) {
+      state.sync.status = status;
+      state.sync.statusMessage = label;
+      const dotColors = {
+        disconnected: 'bg-slate-400',
+        connecting: 'bg-amber-400 animate-pulse',
+        synced: 'bg-srpGreen',
+        realtime: 'bg-emerald-500 ring-2 ring-srpGold',
+        queued: 'bg-srpGold-dark',
+        error: 'bg-red-600',
+      };
+      const dotClass = dotColors[status] || 'bg-slate-400';
+
+      const dot = document.getElementById('syncStatusDot');
+      const lbl = document.getElementById('syncStatusLabel');
+      const qBadge = document.getElementById('syncQueueBadge');
+      const mDot = document.getElementById('modalSyncDot');
+      const mText = document.getElementById('modalSyncText');
+
+      if (dot) dot.className = `w-2.5 h-2.5 rounded-full ${dotClass}`;
+      if (lbl) lbl.textContent = label;
+      if (mDot) mDot.className = `w-2.5 h-2.5 rounded-full ${dotClass}`;
+      if (mText) mText.textContent = label;
+
+      if (qBadge) {
+        const qLen = state.sync.queue.length;
+        if (qLen > 0) {
+          qBadge.textContent = `${qLen}`;
+          qBadge.classList.remove('hidden');
+        } else {
+          qBadge.classList.add('hidden');
+        }
+      }
+    }
+
+    function hasSupabaseConfig() {
+      const { url, anonKey } = state.sync.config;
+      return Boolean(url && url.trim() && anonKey && anonKey.trim());
+    }
+
+    function getSupabaseHeaders() {
+      const cfg = state.sync.config;
+      const key = cfg.anonKey.trim();
+      const headers = {
+        apikey: key,
+        'Content-Type': 'application/json',
+        'Accept-Profile': cfg.schema || 'public',
+        'Content-Profile': cfg.schema || 'public',
+      };
+      // Only send Bearer token for legacy JWT anon keys (eyJ...);
+      // newer sb_publishable_... keys use the apikey header only.
+      if (key.startsWith('eyJ')) {
+        headers.Authorization = `Bearer ${key}`;
+      }
+      if (cfg.rlsFriendly) {
+        headers['x-srp-workspace'] = cfg.workspace || 'srp-sa-2027';
+      }
+      return headers;
+    }
+
+    function getSupabaseRestUrl(table, query = '') {
+      const base = state.sync.config.url.trim().replace(/\/+$/, '');
+      return `${base}/rest/v1/${encodeURIComponent(table)}${query}`;
+    }
+
+    function enqueueSyncOp(op) {
+      state.sync.queue.push({ ...op, queuedAt: new Date().toISOString() });
+      persistSupabaseMeta();
+      if (hasSupabaseConfig()) {
+        setSyncStatus('queued', `Offline/Queued (${state.sync.queue.length})`);
+      }
+    }
+
+    function normalizeProjects(list) {
+      const nowIso = new Date().toISOString();
+      return (Array.isArray(list) ? list : []).map((p, pIdx) => ({
+        ...p,
+        expanded: Boolean(p.expanded),
+        updatedAt: p.updatedAt || p.updated_at || nowIso,
+        stages: (Array.isArray(p.stages) ? p.stages : []).map((s, sIdx) => ({
+          ...s,
+          budget: Number(s.budget) || 0,
+          color: s.color || '#007A3D',
+          sortOrder: s.sortOrder ?? sIdx,
+          updatedAt: s.updatedAt || s.updated_at || nowIso,
+        })),
+      }));
+    }
+
+    function mergeProjectsByUpdatedAt(localList, remoteList) {
+      const map = new Map();
+      const upsert = (proj) => {
+        const existing = map.get(proj.id);
+        if (!existing) {
+          map.set(proj.id, structuredClone(proj));
+          return;
+        }
+        const localTime = Date.parse(existing.updatedAt || 0) || 0;
+        const remoteTime = Date.parse(proj.updatedAt || 0) || 0;
+        const winner = remoteTime >= localTime ? structuredClone(proj) : structuredClone(existing);
+        const loser = remoteTime >= localTime ? existing : proj;
+
+        const stageMap = new Map();
+        (loser.stages || []).forEach((st) => stageMap.set(st.id, structuredClone(st)));
+        (winner.stages || []).forEach((st) => {
+          const prev = stageMap.get(st.id);
+          if (!prev) {
+            stageMap.set(st.id, structuredClone(st));
+          } else {
+            const pT = Date.parse(prev.updatedAt || 0) || 0;
+            const wT = Date.parse(st.updatedAt || 0) || 0;
+            stageMap.set(st.id, wT >= pT ? structuredClone(st) : structuredClone(prev));
+          }
+        });
+        winner.stages = Array.from(stageMap.values());
+        winner.expanded = existing.expanded ?? winner.expanded;
+        map.set(proj.id, winner);
+      };
+
+      normalizeProjects(remoteList).forEach(upsert);
+      normalizeProjects(localList).forEach(upsert);
+      return Array.from(map.values());
+    }
+
+    function loadState() {
+      loadSupabaseMeta();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.projects)) {
+            state.projects = normalizeProjects(parsed.projects);
+            state.scale = parsed.scale === 'weeks' ? 'weeks' : 'months';
+            state.currency = (parsed.currency || 'USD').toUpperCase();
+            state.endYear = Math.max(START_YEAR, Number(parsed.endYear) || START_YEAR);
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to load saved state:', err);
+      }
+      state.projects = normalizeProjects(structuredClone(DEMO_PROJECTS));
+      persistLocalOnly();
+    }
+
+    function persistLocalOnly() {
+      try {
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({
+            scale: state.scale,
+            currency: state.currency,
+            endYear: state.endYear,
+            projects: state.projects,
+          })
+        );
+      } catch (err) {
+        showToast('Unable to save changes to localStorage.', 'error');
+      }
+    }
+
+    function persistState(syncOp = null) {
+      persistLocalOnly();
+      if (!hasSupabaseConfig()) {
+        setSyncStatus('disconnected', 'Local-only');
+        return;
+      }
+      if (!navigator.onLine) {
+        if (syncOp) enqueueSyncOp(syncOp);
+        setSyncStatus('queued', `Offline/Queued (${state.sync.queue.length})`);
+        return;
+      }
+      if (syncOp) enqueueSyncOp(syncOp);
+      flushSyncQueue();
+    }
+
+    async function pushSnapshotToSupabase(projectsToPush = state.projects) {
+      const cfg = state.sync.config;
+      const ws = cfg.workspace || 'srp-sa-2027';
+      const headers = { ...getSupabaseHeaders(), Prefer: 'resolution=merge-duplicates,return=minimal' };
+
+      if (cfg.mode === 'jsonb') {
+        const res = await fetch(getSupabaseRestUrl('srp_project_center_state', '?on_conflict=workspace_key'), {
+          method: 'POST',
+          headers,
+          body: JSON.stringify([{
+            workspace_key: ws,
+            payload: { scale: state.scale, projects: projectsToPush },
+            updated_at: new Date().toISOString(),
+          }]),
+        });
+        if (!res.ok) throw new Error(`JSONB push failed (${res.status})`);
+        return;
+      }
+
+      const projectRows = projectsToPush.map((p) => ({
+        id: p.id,
+        workspace_key: ws,
+        name: p.name,
+        code: p.code || '',
+        status: p.status || 'Active',
+        description: p.description || '',
+        expanded: Boolean(p.expanded),
+        deleted: false,
+        updated_at: p.updatedAt || new Date().toISOString(),
+      }));
+
+      if (projectRows.length) {
+        const resP = await fetch(getSupabaseRestUrl('srp_projects', '?on_conflict=id'), {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(projectRows),
+        });
+        if (!resP.ok) throw new Error(`Projects push failed (${resP.status})`);
+      }
+
+      const stageRows = [];
+      projectsToPush.forEach((p) => {
+        (p.stages || []).forEach((s, idx) => {
+          stageRows.push({
+            id: s.id,
+            project_id: p.id,
+            workspace_key: ws,
+            name: s.name,
+            owner: s.owner || '',
+            budget: Number(s.budget) || 0,
+            start_date: s.startDate || '2027-01-01',
+            end_date: s.endDate || '2027-03-31',
+            color: s.color || '#007A3D',
+            notes: s.notes || '',
+            sort_order: idx,
+            deleted: false,
+            updated_at: s.updatedAt || new Date().toISOString(),
+          });
+        });
+      });
+
+      if (stageRows.length) {
+        const resS = await fetch(getSupabaseRestUrl('srp_stages', '?on_conflict=id'), {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(stageRows),
+        });
+        if (!resS.ok) throw new Error(`Stages push failed (${resS.status})`);
+      }
+    }
+
+    async function pullRemoteProjects() {
+      const cfg = state.sync.config;
+      const ws = encodeURIComponent(cfg.workspace || 'srp-sa-2027');
+      const headers = getSupabaseHeaders();
+
+      if (cfg.mode === 'jsonb') {
+        const res = await fetch(
+          getSupabaseRestUrl('srp_project_center_state', `?workspace_key=eq.${ws}&select=payload,updated_at`),
+          { headers }
+        );
+        if (!res.ok) throw new Error(`JSONB pull failed (${res.status})`);
+        const rows = await res.json();
+        return normalizeProjects(rows?.[0]?.payload?.projects || []);
+      }
+
+      const [resP, resS] = await Promise.all([
+        fetch(getSupabaseRestUrl('srp_projects', `?workspace_key=eq.${ws}&deleted=eq.false&select=*`), { headers }),
+        fetch(getSupabaseRestUrl('srp_stages', `?workspace_key=eq.${ws}&deleted=eq.false&order=sort_order.asc&select=*`), { headers }),
+      ]);
+      if (!resP.ok || !resS.ok) {
+        const errText = await (!resP.ok ? resP : resS).text().catch(() => '');
+        throw new Error(`Relational pull failed (${resP.status}/${resS.status}): ${errText || 'Unauthorized'}`);
+      }
+
+      const [projectsRows, stagesRows] = await Promise.all([resP.json(), resS.json()]);
+      const stagesByProject = new Map();
+      (stagesRows || []).forEach((r) => {
+        const list = stagesByProject.get(r.project_id) || [];
+        list.push({
+          id: r.id,
+          name: r.name,
+          owner: r.owner || '',
+          budget: Number(r.budget) || 0,
+          startDate: r.start_date,
+          endDate: r.end_date,
+          color: r.color || '#007A3D',
+          notes: r.notes || '',
+          sortOrder: r.sort_order ?? 0,
+          updatedAt: r.updated_at,
+        });
+        stagesByProject.set(r.project_id, list);
+      });
+
+      return (projectsRows || []).map((r) => ({
+        id: r.id,
+        name: r.name,
+        code: r.code || '',
+        status: r.status || 'Active',
+        description: r.description || '',
+        expanded: Boolean(r.expanded),
+        updatedAt: r.updated_at,
+        stages: stagesByProject.get(r.id) || [],
+      }));
+    }
+
+    async function flushSyncQueue() {
+      if (!hasSupabaseConfig() || state.sync.syncing) return;
+      state.sync.syncing = true;
+      setSyncStatus('connecting', 'Syncing...');
+
+      try {
+        const headers = getSupabaseHeaders();
+        const remaining = [];
+        for (const op of state.sync.queue) {
+          if (op.type === 'delete_project' && state.sync.config.mode === 'relational') {
+            const res = await fetch(
+              getSupabaseRestUrl('srp_projects', `?id=eq.${encodeURIComponent(op.projectId)}`),
+              { method: 'DELETE', headers }
+            );
+            if (!res.ok && res.status !== 404) remaining.push(op);
+          } else if (op.type === 'delete_stage' && state.sync.config.mode === 'relational') {
+            const res = await fetch(
+              getSupabaseRestUrl('srp_stages', `?id=eq.${encodeURIComponent(op.stageId)}`),
+              { method: 'DELETE', headers }
+            );
+            if (!res.ok && res.status !== 404) remaining.push(op);
+          }
+        }
+        state.sync.queue = remaining;
+        await pushSnapshotToSupabase(state.projects);
+        persistSupabaseMeta();
+        setSyncStatus(
+          state.sync.socket?.readyState === WebSocket.OPEN ? 'realtime' : 'synced',
+          state.sync.socket?.readyState === WebSocket.OPEN ? 'Realtime Live' : 'Synced'
+        );
+      } catch (err) {
+        console.warn('Supabase sync error:', err);
+        setSyncStatus(
+          state.sync.queue.length > 0 ? 'queued' : 'error',
+          state.sync.queue.length > 0 ? `Offline/Queued (${state.sync.queue.length})` : 'Sync Error'
+        );
+      } finally {
+        state.sync.syncing = false;
+      }
+    }
+
+    async function syncNow() {
+      if (!hasSupabaseConfig()) {
+        openSupabaseModal();
+        showToast('Configure Supabase credentials to sync.', 'warn');
+        return;
+      }
+      setSyncStatus('connecting', 'Syncing...');
+      try {
+        const remote = await pullRemoteProjects();
+        state.projects = mergeProjectsByUpdatedAt(state.projects, remote);
+        persistLocalOnly();
+        await flushSyncQueue();
+        renderApp();
+        showToast('Synced with Supabase PostgreSQL.');
+      } catch (err) {
+        setSyncStatus('error', 'Sync Error');
+        showToast(err.message || 'Supabase sync failed.', 'error');
+      }
+    }
+
+    async function pullFromSupabase() {
+      if (!hasSupabaseConfig()) return showToast('Enter Supabase URL and Key first.', 'warn');
+      setSyncStatus('connecting', 'Pulling...');
+      try {
+        const remote = await pullRemoteProjects();
+        state.projects = mergeProjectsByUpdatedAt(state.projects, remote);
+        persistLocalOnly();
+        renderApp();
+        setSyncStatus('synced', 'Synced');
+        showToast('Pulled remote 2027 projects.');
+      } catch (err) {
+        setSyncStatus('error', 'Sync Error');
+        showToast(err.message || 'Pull failed.', 'error');
+      }
+    }
+
+    async function pushToSupabase() {
+      if (!hasSupabaseConfig()) return showToast('Enter Supabase URL and Key first.', 'warn');
+      try {
+        await flushSyncQueue();
+        showToast('Pushed local 2027 projects to Supabase.');
+      } catch (err) {
+        showToast(err.message || 'Push failed.', 'error');
+      }
+    }
+
+    function connectRealtime() {
+      disconnectRealtimeSocket();
+      const cfg = state.sync.config;
+      if (!hasSupabaseConfig() || !cfg.realtime) return;
+
+      try {
+        const wsUrl = cfg.url.trim().replace(/^http/i, 'ws').replace(/\/+$/, '') +
+          `/realtime/v1/websocket?apikey=${encodeURIComponent(cfg.anonKey.trim())}&vsn=1.0.0`;
+        const socket = new WebSocket(wsUrl);
+        state.sync.socket = socket;
+
+        socket.onopen = () => {
+          const schema = cfg.schema || 'public';
+          const tables = cfg.mode === 'jsonb' ? ['srp_project_center_state'] : ['srp_projects', 'srp_stages'];
+          tables.forEach((tbl, i) => {
+            socket.send(JSON.stringify({
+              topic: `realtime:${schema}:${tbl}`,
+              event: 'phx_join',
+              payload: {
+                config: {
+                  postgres_changes: [{ event: '*', schema, table: tbl }],
+                },
+              },
+              ref: `join-${i + 1}`,
+            }));
+          });
+          setSyncStatus('realtime', 'Realtime Live');
+        };
+
+        socket.onmessage = (evt) => {
+          try {
+            const msg = JSON.parse(evt.data);
+            if (msg.event === 'postgres_changes') {
+              pullRemoteProjects()
+                .then((remote) => {
+                  state.projects = mergeProjectsByUpdatedAt(state.projects, remote);
+                  persistLocalOnly();
+                  renderApp();
+                  setSyncStatus('realtime', 'Realtime Live');
+                })
+                .catch(() => {});
+            }
+          } catch {}
+        };
+
+        socket.onclose = () => {
+          if (hasSupabaseConfig() && state.sync.status === 'realtime') {
+            setSyncStatus('synced', 'Synced');
+          }
+        };
+      } catch (err) {
+        console.warn('Realtime socket failed:', err);
+      }
+    }
+
+    function disconnectRealtimeSocket() {
+      if (state.sync.reconnectTimer) {
+        clearTimeout(state.sync.reconnectTimer);
+        state.sync.reconnectTimer = null;
+      }
+      if (state.sync.socket) {
+        try { state.sync.socket.close(); } catch {}
+        state.sync.socket = null;
+      }
+    }
+
+    function openSupabaseModal() {
+      const cfg = state.sync.config;
+      document.getElementById('sbUrl').value = cfg.url || '';
+      document.getElementById('sbKey').value = cfg.anonKey || '';
+      document.getElementById('sbSchema').value = cfg.schema || 'public';
+      document.getElementById('sbMode').value = cfg.mode || 'relational';
+      document.getElementById('sbWorkspace').value = cfg.workspace || 'srp-sa-2027';
+      document.getElementById('sbRealtime').checked = cfg.realtime !== false;
+      document.getElementById('sbRlsFriendly').checked = cfg.rlsFriendly !== false;
+
+      const modal = document.getElementById('supabaseModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSupabaseModal() {
+      const modal = document.getElementById('supabaseModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveSupabaseConfig(event) {
+      event.preventDefault();
+      state.sync.config = {
+        url: document.getElementById('sbUrl').value.trim(),
+        anonKey: document.getElementById('sbKey').value.trim(),
+        schema: document.getElementById('sbSchema').value.trim() || 'public',
+        mode: document.getElementById('sbMode').value,
+        workspace: document.getElementById('sbWorkspace').value.trim() || 'srp-sa-2027',
+        realtime: document.getElementById('sbRealtime').checked,
+        rlsFriendly: document.getElementById('sbRlsFriendly').checked,
+      };
+      persistSupabaseMeta();
+      closeSupabaseModal();
+
+      if (!hasSupabaseConfig()) {
+        disconnectRealtimeSocket();
+        setSyncStatus('disconnected', 'Local-only');
+        showToast('Saved local-only mode.');
+        return;
+      }
+      connectRealtime();
+      syncNow();
+    }
+
+    async function testSupabaseConnection() {
+      state.sync.config.url = document.getElementById('sbUrl').value.trim();
+      state.sync.config.anonKey = document.getElementById('sbKey').value.trim();
+      state.sync.config.schema = document.getElementById('sbSchema').value.trim() || 'public';
+      state.sync.config.mode = document.getElementById('sbMode').value;
+      state.sync.config.workspace = document.getElementById('sbWorkspace').value.trim() || 'srp-sa-2027';
+
+      if (!hasSupabaseConfig()) return showToast('Enter Supabase URL and anon key first.', 'warn');
+      setSyncStatus('connecting', 'Testing...');
+      try {
+        await pullRemoteProjects();
+        setSyncStatus('synced', 'Connected');
+        showToast('Supabase connection succeeded.');
+      } catch (err) {
+        setSyncStatus('error', 'Error');
+        showToast(err.message || 'Connection test failed.', 'error');
+      }
+    }
+
+    function disconnectSupabase() {
+      disconnectRealtimeSocket();
+      state.sync.config.url = '';
+      state.sync.config.anonKey = '';
+      persistSupabaseMeta();
+      setSyncStatus('disconnected', 'Local-only');
+      closeSupabaseModal();
+      showToast('Disconnected from Supabase; using localStorage.');
+    }
+
+    function openSqlModal() {
+      document.getElementById('sqlScriptCode').textContent = SQL_SETUP_SCRIPT;
+      const modal = document.getElementById('sqlModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSqlModal() {
+      const modal = document.getElementById('sqlModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function copySqlScript() {
+      const ta = document.createElement('textarea');
+      ta.value = SQL_SETUP_SCRIPT;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast('SQL setup script copied to clipboard.');
+    }
+
+    // -----------------------------------------------------------------------
+    // Scale & Accordion Controls
+    // -----------------------------------------------------------------------
+    function updateScaleButtons() {
+      const btnMonths = document.getElementById('btnScaleMonths');
+      const btnWeeks = document.getElementById('btnScaleWeeks');
+      if (!btnMonths || !btnWeeks) return;
+
+      const activeClass = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer bg-srpGreen text-white shadow-xs';
+      const inactiveClass = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer text-slate-600 hover:text-slate-900 hover:bg-white/70';
+
+      if (state.scale === 'weeks') {
+        btnWeeks.className = activeClass;
+        btnMonths.className = inactiveClass;
+      } else {
+        btnMonths.className = activeClass;
+        btnWeeks.className = inactiveClass;
+      }
+    }
+
+    function setScale(scale) {
+      state.scale = scale === 'weeks' ? 'weeks' : 'months';
+      persistState();
+      updateScaleButtons();
+      renderApp();
+    }
+
+    function setEndYear(year) {
+      state.endYear = Math.max(START_YEAR, Number(year) || START_YEAR);
+      persistLocalOnly();
+      renderApp();
+    }
+
+    function setCurrency(code) {
+      const customInput = document.getElementById('customCurrencyInput');
+      if (code === 'CUSTOM') {
+        customInput.classList.remove('hidden');
+        customInput.focus();
+        return;
+      }
+      customInput.classList.add('hidden');
+      state.currency = (code || 'USD').toUpperCase();
+      persistLocalOnly();
+      renderApp();
+    }
+
+    function setCustomCurrency(val) {
+      const cleaned = String(val || '').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
+      if (!cleaned) return;
+      state.currency = cleaned;
+      persistLocalOnly();
+      renderApp();
+      showToast(`Currency updated to ${cleaned}.`);
+    }
+
+    function syncToolbarControls() {
+      const yearEl = document.getElementById('endYearSelect');
+      if (yearEl) yearEl.value = String(state.endYear || START_YEAR);
+
+      const curEl = document.getElementById('currencySelect');
+      const customEl = document.getElementById('customCurrencyInput');
+      if (curEl && customEl) {
+        const cur = (state.currency || 'USD').toUpperCase();
+        if (PRESET_CURRENCIES.includes(cur)) {
+          curEl.value = cur;
+          customEl.classList.add('hidden');
+        } else {
+          curEl.value = 'CUSTOM';
+          customEl.value = cur;
+          customEl.classList.remove('hidden');
+        }
+      }
+      const lbl = document.getElementById('stageFormCurrencyLabel');
+      if (lbl) lbl.textContent = (state.currency || 'USD').toUpperCase();
+    }
+
+    function toggleProjectExpand(projectId) {
+      const proj = state.projects.find((p) => p.id === projectId);
+      if (!proj) return;
+      proj.expanded = !proj.expanded;
+      persistState();
+      renderApp();
+    }
+
+    function setAllExpanded(expanded) {
+      state.projects.forEach((p) => (p.expanded = expanded));
+      persistState();
+      renderApp();
+    }
+
+    // -----------------------------------------------------------------------
+    // KPI & Rendering
+    // -----------------------------------------------------------------------
+    function updateKPIs() {
+      const kpiProjectsEl = document.getElementById('kpiProjects');
+      const kpiBudgetEl = document.getElementById('kpiBudget');
+      const kpiStagesEl = document.getElementById('kpiStages');
+      if (!kpiProjectsEl || !kpiBudgetEl || !kpiStagesEl) return;
+
+      const totalProjects = state.projects.length;
+      let totalStages = 0;
+      let totalBudget = 0;
+
+      state.projects.forEach((p) => {
+        totalStages += p.stages.length;
+        p.stages.forEach((s) => {
+          totalBudget += Number(s.budget) || 0;
+        });
+      });
+
+      kpiProjectsEl.textContent = totalProjects;
+      kpiBudgetEl.textContent = formatCurrency(totalBudget);
+      kpiStagesEl.textContent = totalStages;
+    }
+
+    function getFilteredProjects() {
+      const q = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+      if (!q) return state.projects;
+      return state.projects.filter((p) => {
+        const inProj =
+          p.name.toLowerCase().includes(q) ||
+          (p.code || '').toLowerCase().includes(q) ||
+          (p.description || '').toLowerCase().includes(q);
+        const inStages = p.stages.some(
+          (s) =>
+            s.name.toLowerCase().includes(q) ||
+            (s.owner || '').toLowerCase().includes(q) ||
+            (s.notes || '').toLowerCase().includes(q)
+        );
+        return inProj || inStages;
+      });
+    }
+
+    function renderApp() {
+      syncToolbarControls();
+      updateScaleButtons();
+      updateKPIs();
+
+      const container = document.getElementById('projectsList');
+      const projects = getFilteredProjects();
+
+      if (projects.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-srpGreen-soft text-srpGreen flex items-center justify-center mx-auto mb-3 font-bold text-lg">SRP</div>
+            <h3 class="text-base font-bold text-slate-800">No matching 2027 projects</h3>
+            <p class="text-sm text-slate-500 mt-1">Adjust your search filter or click <strong>+ Add New Project</strong> to create one.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = projects.map((project) => renderProjectCard(project)).join('');
+    }
+
+    function renderProjectCard(project) {
+      const budget = project.stages.reduce((sum, s) => sum + (Number(s.budget) || 0), 0);
+      const owners = [...new Set(project.stages.map((s) => s.owner).filter(Boolean))];
+      const ownerSummary = owners.length ? owners.slice(0, 2).join(', ') + (owners.length > 2 ? ` +${owners.length - 2}` : '') : 'Unassigned';
+
+      let spanText = 'No dates set';
+      if (project.stages.length > 0) {
+        const starts = project.stages.map((s) => s.startDate).sort();
+        const ends = project.stages.map((s) => s.endDate).sort();
+        spanText = `${formatShortDate(starts[0])} – ${formatShortDate(ends[ends.length - 1])}`;
+      }
+      const { startYear, endYear, totalYears } = getTimelineBounds();
+      const rangeLabel = totalYears === 1 ? `${startYear}` : `${startYear}–${endYear}`;
+      const statusStyles = {
+        Active: 'bg-srpGreen-soft text-srpGreen-dark border-srpGreen-border',
+        Planned: 'bg-srpGold-soft text-srpGold-dark border-srpGold-border',
+        'In Review': 'bg-sky-50 text-sky-800 border-sky-200',
+        'On Hold': 'bg-slate-100 text-slate-700 border-slate-200',
+      };
+      const badgeClass = statusStyles[project.status] || statusStyles.Active;
+
+      return `
+        <article class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <!-- Collapsible Header -->
+          <div
+            role="button"
+            tabindex="0"
+            aria-expanded="${project.expanded ? 'true' : 'false'}"
+            onclick="toggleProjectExpand('${escapeHTML(project.id)}')"
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleProjectExpand('${escapeHTML(project.id)}');}"
+            class="px-5 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 cursor-pointer hover:bg-slate-50/80 transition select-none"
+          >
+            <div class="flex items-start gap-3 min-w-0">
+              <div class="mt-0.5 w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform ${project.expanded ? 'bg-srpGreen text-white rotate-90' : 'bg-slate-100 text-slate-600'}">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+              </div>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="text-base font-bold text-slate-900 truncate">${escapeHTML(project.name)}</h2>
+                  ${project.code ? `<span class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">${escapeHTML(project.code)}</span>` : ''}
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${badgeClass}">${escapeHTML(project.status || 'Active')}</span>
+                </div>
+                ${project.description ? `<p class="text-xs text-slate-500 mt-0.5 line-clamp-1">${escapeHTML(project.description)}</p>` : ''}
+              </div>
+            </div>
+
+            <!-- Summary Metadata -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3 pl-10 lg:pl-0 shrink-0 text-xs">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
+                ${project.stages.length} ${project.stages.length === 1 ? 'stage' : 'stages'}
+              </span>
+              <span class="px-2.5 py-1 rounded-lg bg-srpGold-soft text-slate-900 border border-srpGold-border font-bold">
+                ${formatCurrency(budget)}
+              </span>
+              <span class="hidden sm:inline-flex px-2.5 py-1 rounded-lg bg-srpGreen-soft text-srpGreen-dark border border-srpGreen-border font-medium">
+                ${escapeHTML(ownerSummary)}
+              </span>
+              <span class="text-slate-500 font-medium">${escapeHTML(spanText)}</span>
+            </div>
+          </div>
+
+          <!-- Expanded Body: Gantt + Actions -->
+          ${
+            project.expanded
+              ? `
+            <div class="accordion-content border-t border-slate-200 bg-slate-50/50 p-4 sm:p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 text-xs text-slate-600">
+                  <span class="font-bold text-srpGreen-dark">${rangeLabel} Gantt Chart</span>
+                  <span>&bull;</span>
+                  <span>${state.scale === 'weeks' ? `${totalYears * 52} Weeks` : `${totalYears * 12} Months`}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onclick="openStageFormModal('${escapeHTML(project.id)}')"
+                    class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-srpGreen hover:bg-srpGreen-dark transition cursor-pointer"
+                  >
+                    + Add Stage
+                  </button>
+                  <button
+                    type="button"
+                    onclick="openProjectModal('${escapeHTML(project.id)}')"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 transition cursor-pointer"
+                  >
+                    Edit Project
+                  </button>
+                  <button
+                    type="button"
+                    onclick="confirmDeleteProject('${escapeHTML(project.id)}')"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold text-red-700 bg-white border border-red-200 hover:bg-red-50 transition cursor-pointer"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+
+              ${renderGanttChart(project)}
+            </div>
+          `
+              : ''
+          }
+        </article>
+      `;
+    }
+
+    // -----------------------------------------------------------------------
+    // 2027 Gantt Chart Renderer (12 Months & 52 Weeks)
+    // -----------------------------------------------------------------------
+    function renderGanttChart(project) {
+      if (project.stages.length === 0) {
+        return `
+          <div class="bg-white rounded-xl border border-dashed border-slate-300 p-8 text-center">
+            <p class="text-sm text-slate-600 font-medium">No stages added to this project yet.</p>
+            <button
+              type="button"
+              onclick="openStageFormModal('${escapeHTML(project.id)}')"
+              class="mt-3 inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-srpGreen hover:bg-srpGreen-dark transition cursor-pointer"
+            >
+              + Add First Stage
+            </button>
+          </div>
+        `;
+      }
+
+      const isWeeks = state.scale === 'weeks';
+      const { startYear, endYear, totalYears, totalDays } = getTimelineBounds();
+      const totalMonths = totalYears * 12;
+      const totalWeeks = totalYears * 52;
+      const timelineMinWidth = isWeeks ? totalYears * 1650 : Math.max(980, totalYears * 860);
+
+      const years = Array.from({ length: totalYears }, (_, i) => startYear + i);
+
+      // Build header columns
+      let headerHTML = '';
+      let gridColumnsHTML = '';
+
+      if (!isWeeks) {
+        const monthCells = [];
+        years.forEach((yr) => {
+          MONTH_NAMES.forEach((m, i) => {
+            monthCells.push(`
+              <div class="py-2 px-1 text-center text-[11px] font-bold text-slate-700 border-r border-slate-200 last:border-r-0 ${i % 2 === 0 ? 'bg-slate-50' : 'bg-white'}">
+                ${m} '${String(yr).slice(-2)}
+              </div>
+            `);
+          });
+        });
+        headerHTML = `
+          <div class="grid" style="grid-template-columns: repeat(${totalMonths}, minmax(0, 1fr));">
+            ${monthCells.join('')}
+          </div>
+        `;
+        gridColumnsHTML = `
+          <div class="absolute inset-0 grid pointer-events-none" style="grid-template-columns: repeat(${totalMonths}, minmax(0, 1fr));">
+            ${Array.from({ length: totalMonths }, (_, i) => `<div class="border-r ${i % 12 === 11 ? 'border-slate-400/70' : 'border-slate-200/80'} last:border-r-0 h-full"></div>`).join('')}
+          </div>
+        `;
+      } else {
+        const topCells = [];
+        years.forEach((yr) => {
+          MONTH_NAMES.forEach((m, idx) => {
+            const wSpan = idx < 11 ? 4 : 8;
+            topCells.push(
+              `<div class="py-1.5 text-center text-[11px] font-bold text-srpGreen-dark bg-srpGreen-soft/60 border-r border-slate-200 last:border-r-0" style="grid-column: span ${wSpan};">${m} ${yr}</div>`
+            );
+          });
+        });
+        const weekRow = Array.from({ length: totalWeeks }, (_, i) => {
+          const w = (i % 52) + 1;
+          return `<div class="py-1.5 text-center text-[10px] font-semibold text-slate-600 border-r border-slate-200/80 last:border-r-0 ${w === 1 ? 'bg-srpGold-soft/70 font-bold' : w % 4 === 1 ? 'bg-slate-100/80 font-bold' : 'bg-white'}">W${w}</div>`;
+        }).join('');
+
+        headerHTML = `
+          <div>
+            <div class="grid border-b border-slate-200" style="grid-template-columns: repeat(${totalWeeks}, minmax(0, 1fr));">${topCells.join('')}</div>
+            <div class="grid" style="grid-template-columns: repeat(${totalWeeks}, minmax(0, 1fr));">${weekRow}</div>
+          </div>
+        `;
+        gridColumnsHTML = `
+          <div class="absolute inset-0 grid pointer-events-none" style="grid-template-columns: repeat(${totalWeeks}, minmax(0, 1fr));">
+            ${Array.from({ length: totalWeeks }, (_, i) => `<div class="border-r ${i % 52 === 51 ? 'border-slate-400/80' : i % 4 === 0 ? 'border-slate-300/80' : 'border-slate-200/60'} last:border-r-0 h-full"></div>`).join('')}
+          </div>
+        `;
+      }
+
+      // Build stage rows
+      const rowsHTML = project.stages
+        .map((stage) => {
+          const startIdx = dayIndexTimeline(stage.startDate);
+          const endIdx = Math.max(startIdx, dayIndexTimeline(stage.endDate));
+          const leftPct = (startIdx / totalDays) * 100;
+          const widthPct = Math.max(1.2, ((endIdx - startIdx + 1) / totalDays) * 100);
+          const fill = stage.color || '#007A33';
+          const textColor = getContrastTextColor(fill);
+
+          return `
+            <div class="flex items-stretch border-b border-slate-100 last:border-b-0 bg-white hover:bg-slate-50/70 transition">
+              <!-- Sticky Stage Label Column -->
+              <div class="sticky left-0 z-10 w-60 sm:w-72 shrink-0 bg-white border-r border-slate-200 px-3.5 py-3 flex flex-col justify-center">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${escapeHTML(fill)};"></span>
+                  <span class="text-xs font-bold text-slate-900 truncate">${escapeHTML(stage.name)}</span>
+                </div>
+                <div class="flex items-center justify-between gap-2 mt-1 text-[11px] text-slate-500">
+                  <span class="truncate">${escapeHTML(stage.owner || 'Unassigned')}</span>
+                  <span class="font-semibold text-slate-700 shrink-0">${formatCurrency(stage.budget)}</span>
+                </div>
+              </div>
+
+              <!-- Timeline Bar Area -->
+              <div class="relative flex-1 py-3 px-1" style="min-width: ${timelineMinWidth - 280}px;">
+                ${gridColumnsHTML}
+                <button
+                  type="button"
+                  onclick="openStageDetail('${escapeHTML(project.id)}', '${escapeHTML(stage.id)}')"
+                  title="Click to inspect, edit, or recolor ${escapeHTML(stage.name)}"
+                  class="gantt-bar relative z-10 h-9 rounded-xl px-3 flex items-center justify-between gap-2 text-xs font-bold shadow-xs cursor-pointer overflow-hidden text-left"
+                  style="margin-left: ${leftPct.toFixed(3)}%; width: ${Math.min(100 - leftPct, widthPct).toFixed(3)}%; background-color: ${escapeHTML(fill)}; color: ${textColor};"
+                >
+                  <span class="truncate">${escapeHTML(stage.name)}</span>
+                  <span class="hidden md:inline text-[10px] opacity-90 shrink-0">${formatCurrency(stage.budget)}</span>
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      return `
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
+          <div class="gantt-scroll overflow-x-auto">
+            <div style="min-width: ${timelineMinWidth}px;">
+              <!-- Header Row -->
+              <div class="flex border-b border-slate-200 bg-slate-50">
+                <div class="sticky left-0 z-20 w-60 sm:w-72 shrink-0 bg-slate-100 border-r border-slate-200 px-3.5 py-2.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  <span>Stage / Owner</span>
+                  <span>Budget</span>
+                </div>
+                <div class="flex-1">
+                  ${headerHTML}
+                </div>
+              </div>
+
+              <!-- Rows -->
+              <div>${rowsHTML}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -----------------------------------------------------------------------
+    // Hidden-by-Default Stage Detail Drawer / Modal
+    // -----------------------------------------------------------------------
+    function openStageDetail(projectId, stageId) {
+      const project = state.projects.find((p) => p.id === projectId);
+      const stage = project?.stages.find((s) => s.id === stageId);
+      if (!project || !stage) return;
+
+      state.activeStageRef = { projectId, stageId };
+
+      const fill = stage.color || '#007A33';
+      const banner = document.getElementById('detailColorBanner');
+      banner.style.backgroundColor = fill;
+      banner.style.color = getContrastTextColor(fill);
+
+      document.getElementById('detailProjectLabel').textContent = project.code || project.name;
+      document.getElementById('detailStageName').textContent = stage.name;
+      document.getElementById('detailPeriodText').textContent = `${formatShortDate(stage.startDate)} – ${formatShortDate(stage.endDate)}`;
+      document.getElementById('detailOwner').textContent = stage.owner || 'Unassigned';
+      document.getElementById('detailBudget').textContent = formatCurrency(stage.budget);
+      document.getElementById('detailDuration').textContent = `${getDurationDays(stage.startDate, stage.endDate)} days`;
+      document.getElementById('detailWeeks').textContent = getWeekRangeLabel(stage.startDate, stage.endDate);
+      document.getElementById('detailNotes').textContent = stage.notes || 'No notes recorded.';
+      document.getElementById('detailCustomColor').value = fill;
+
+      const swatchesEl = document.getElementById('detailSwatches');
+      swatchesEl.innerHTML = COLOR_SWATCHES.map(
+        (sw) => `
+          <button
+            type="button"
+            onclick="updateStageColorLive('${sw.hex}')"
+            title="${sw.name}"
+            class="w-8 h-8 rounded-lg border-2 transition cursor-pointer ${fill.toLowerCase() === sw.hex.toLowerCase() ? 'border-slate-900 scale-110' : 'border-white shadow-xs'}"
+            style="background-color: ${sw.hex};"
+          ></button>
+        `
+      ).join('');
+
+      document.getElementById('detailEditBtn').onclick = () => {
+        closeStageDetail();
+        openStageFormModal(projectId, stageId);
+      };
+      document.getElementById('detailDeleteBtn').onclick = () => {
+        confirmAction(
+          'Delete Stage',
+          `Remove "${stage.name}" from ${project.name}?`,
+          () => {
+            project.stages = project.stages.filter((s) => s.id !== stageId);
+            project.updatedAt = new Date().toISOString();
+            persistState({ type: 'delete_stage', projectId, stageId });
+            closeStageDetail();
+            renderApp();
+            showToast('Stage deleted.');
+          }
+        );
+      };
+
+      const modal = document.getElementById('stageDetailModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function updateStageColorLive(hex) {
+      if (!state.activeStageRef) return;
+      const project = state.projects.find((p) => p.id === state.activeStageRef.projectId);
+      const stage = project?.stages.find((s) => s.id === state.activeStageRef.stageId);
+      if (!stage) return;
+
+      stage.color = hex;
+      persistState();
+      renderApp();
+      openStageDetail(project.id, stage.id);
+    }
+
+    function closeStageDetail() {
+      state.activeStageRef = null;
+      const modal = document.getElementById('stageDetailModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // -----------------------------------------------------------------------
+    // Add / Edit Project Modal
+    // -----------------------------------------------------------------------
+    function openProjectModal(projectId = null) {
+      const form = document.getElementById('projectForm');
+      form.reset();
+      document.getElementById('draftStagesContainer').innerHTML = '';
+
+      if (projectId) {
+        const proj = state.projects.find((p) => p.id === projectId);
+        if (!proj) return;
+        document.getElementById('projectModalTitle').textContent = 'Edit Project';
+        document.getElementById('projectEditId').value = proj.id;
+        document.getElementById('projectName').value = proj.name;
+        document.getElementById('projectCode').value = proj.code || '';
+        document.getElementById('projectStatus').value = proj.status || 'Active';
+        document.getElementById('projectDescription').value = proj.description || '';
+        document.getElementById('draftStagesSection').classList.add('hidden');
+      } else {
+        document.getElementById('projectModalTitle').textContent = 'Add New Project';
+        document.getElementById('projectEditId').value = '';
+        document.getElementById('draftStagesSection').classList.remove('hidden');
+        addDraftStageRow();
+      }
+
+      const modal = document.getElementById('projectModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeProjectModal() {
+      const modal = document.getElementById('projectModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function addDraftStageRow() {
+      const container = document.getElementById('draftStagesContainer');
+      const idx = container.children.length;
+      const defaultColor = COLOR_SWATCHES[idx % COLOR_SWATCHES.length].hex;
+      const row = document.createElement('div');
+      row.className = 'draft-stage-row p-3.5 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end';
+      row.innerHTML = `
+        <div class="sm:col-span-3">
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Stage Name</label>
+          <input type="text" class="draft-name w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" placeholder="Stage ${idx + 1}" required />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Owner</label>
+          <input type="text" class="draft-owner w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" placeholder="Lead name" required />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Budget ($)</label>
+          <input type="number" class="draft-budget w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" min="0" step="100" value="15000" required />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Start</label>
+          <input type="date" class="draft-start w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" min="2027-01-01" max="2035-12-31" value="2027-01-11" required />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">End</label>
+          <input type="date" class="draft-end w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" min="2027-01-01" max="2035-12-31" value="2027-03-26" required />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">End</label>
+          <input type="date" class="draft-end w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" min="2027-01-01" max="2027-12-31" value="2027-03-26" required />
+        </div>
+        <div class="sm:col-span-1 flex items-center gap-1.5">
+          <input type="color" class="draft-color w-9 h-8 rounded cursor-pointer border border-slate-300 bg-white" value="${defaultColor}" title="Fill color" />
+          <button type="button" onclick="this.closest('.draft-stage-row').remove()" class="p-1.5 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer" title="Remove row">✕</button>
+        </div>
+      `;
+      container.appendChild(row);
+    }
+
+    function saveProject(event) {
+      event.preventDefault();
+      const editId = document.getElementById('projectEditId').value;
+      const name = document.getElementById('projectName').value.trim();
+      const code = document.getElementById('projectCode').value.trim();
+      const status = document.getElementById('projectStatus').value;
+      const description = document.getElementById('projectDescription').value.trim();
+
+      if (!name) return;
+
+      if (editId) {
+        const proj = state.projects.find((p) => p.id === editId);
+        if (!proj) return;
+        proj.name = name;
+        proj.code = code;
+        proj.status = status;
+        proj.description = description;
+        proj.updatedAt = new Date().toISOString();
+        showToast('Project updated.');
+        persistState({ type: 'upsert_project', projectId: proj.id });
+      } else {
+        const stages = [];
+        document.querySelectorAll('.draft-stage-row').forEach((row, i) => {
+          const sName = row.querySelector('.draft-name').value.trim();
+          const owner = row.querySelector('.draft-owner').value.trim();
+          const budget = Number(row.querySelector('.draft-budget').value) || 0;
+          let startDate = row.querySelector('.draft-start').value || '2027-01-01';
+          let endDate = row.querySelector('.draft-end').value || '2027-03-31';
+          if (endDate < startDate) endDate = startDate;
+          const color = row.querySelector('.draft-color').value || '#007A3D';
+          if (sName) {
+            stages.push({
+              id: `st-${Date.now()}-${i}`,
+              name: sName,
+              owner,
+              budget,
+              startDate,
+              endDate,
+              color,
+              notes: '',
+              updatedAt: new Date().toISOString(),
+            });
+          }
+        });
+
+        const newId = `proj-${Date.now()}`;
+        state.projects.unshift({
+          id: newId,
+          name,
+          code: code || `SRP-SA-2027-0${state.projects.length + 1}`,
+          status,
+          description,
+          expanded: true,
+          updatedAt: new Date().toISOString(),
+          stages,
+        });
+        showToast('New 2027 project created.');
+        persistState({ type: 'upsert_project', projectId: newId });
+      }
+
+      closeProjectModal();
+      renderApp();
+    }
+
+    function confirmDeleteProject(projectId) {
+      const proj = state.projects.find((p) => p.id === projectId);
+      if (!proj) return;
+      confirmAction(
+        'Delete Project',
+        `Are you sure you want to delete "${proj.name}" and all its stages?`,
+        () => {
+          state.projects = state.projects.filter((p) => p.id !== projectId);
+          persistState({ type: 'delete_project', projectId });
+          renderApp();
+          showToast('Project deleted.');
+        }
+      );
+    }
+
+    // -----------------------------------------------------------------------
+    // Add / Edit Stage Modal
+    // -----------------------------------------------------------------------
+    function openStageFormModal(projectId, stageId = null) {
+      const project = state.projects.find((p) => p.id === projectId);
+      if (!project) return;
+
+      document.getElementById('stageFormProjectId').value = projectId;
+      document.getElementById('stageFormStageId').value = stageId || '';
+      document.getElementById('stageFormSubtitle').textContent = project.name;
+
+      let selectedColor = '#007A33';
+      if (stageId) {
+        const stage = project.stages.find((s) => s.id === stageId);
+        if (!stage) return;
+        document.getElementById('stageFormTitle').textContent = 'Edit Stage';
+        document.getElementById('stageFormName').value = stage.name;
+        document.getElementById('stageFormOwner').value = stage.owner || '';
+        document.getElementById('stageFormBudget').value = stage.budget || 0;
+        document.getElementById('stageFormStart').value = stage.startDate || '2027-01-01';
+        document.getElementById('stageFormEnd').value = stage.endDate || '2027-02-28';
+        document.getElementById('stageFormNotes').value = stage.notes || '';
+        selectedColor = stage.color || '#007A33';
+      } else {
+        document.getElementById('stageFormTitle').textContent = 'Add Stage';
+        document.getElementById('stageForm').reset();
+        document.getElementById('stageFormProjectId').value = projectId;
+        document.getElementById('stageFormStart').value = '2027-01-04';
+        document.getElementById('stageFormEnd').value = '2027-03-26';
+        document.getElementById('stageFormBudget').value = '20000';
+        selectedColor = COLOR_SWATCHES[project.stages.length % COLOR_SWATCHES.length].hex;
+      }
+
+      renderStageFormSwatches(selectedColor);
+
+      const modal = document.getElementById('stageFormModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function renderStageFormSwatches(activeHex) {
+      const el = document.getElementById('stageFormSwatches');
+      el.innerHTML = `
+        ${COLOR_SWATCHES.map(
+          (sw) => `
+          <button
+            type="button"
+            onclick="selectStageFormSwatch('${sw.hex}')"
+            title="${sw.name}"
+            class="stage-swatch w-7 h-7 rounded-lg border-2 cursor-pointer transition ${activeHex.toLowerCase() === sw.hex.toLowerCase() ? 'border-slate-900 scale-110' : 'border-white shadow-xs'}"
+            data-hex="${sw.hex}"
+            style="background-color: ${sw.hex};"
+          ></button>
+        `
+        ).join('')}
+        <input type="color" id="stageFormCustomColor" value="${activeHex}" class="w-8 h-7 rounded cursor-pointer border border-slate-300 ml-1" />
+      `;
+    }
+
+    function selectStageFormSwatch(hex) {
+      document.getElementById('stageFormCustomColor').value = hex;
+      document.querySelectorAll('.stage-swatch').forEach((btn) => {
+        const match = btn.dataset.hex.toLowerCase() === hex.toLowerCase();
+        btn.classList.toggle('border-slate-900', match);
+        btn.classList.toggle('scale-110', match);
+      });
+    }
+
+    function closeStageFormModal() {
+      const modal = document.getElementById('stageFormModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveStageForm(event) {
+      event.preventDefault();
+      const projectId = document.getElementById('stageFormProjectId').value;
+      const stageId = document.getElementById('stageFormStageId').value;
+      const project = state.projects.find((p) => p.id === projectId);
+      if (!project) return;
+
+      const name = document.getElementById('stageFormName').value.trim();
+      const owner = document.getElementById('stageFormOwner').value.trim();
+      const budget = Number(document.getElementById('stageFormBudget').value) || 0;
+      const startDate = document.getElementById('stageFormStart').value || '2027-01-01';
+      let endDate = document.getElementById('stageFormEnd').value || startDate;
+      if (endDate < startDate) endDate = startDate;
+      const color = document.getElementById('stageFormCustomColor')?.value || '#007A33';
+      const notes = document.getElementById('stageFormNotes').value.trim();
+
+      if (stageId) {
+        const stage = project.stages.find((s) => s.id === stageId);
+        if (!stage) return;
+        Object.assign(stage, { name, owner, budget, startDate, endDate, color, notes, updatedAt: new Date().toISOString() });
+        project.updatedAt = new Date().toISOString();
+        showToast('Stage updated.');
+      } else {
+        project.stages.push({
+          id: `st-${Date.now()}`,
+          name,
+          owner,
+          budget,
+          startDate,
+          endDate,
+          color,
+          notes,
+          updatedAt: new Date().toISOString(),
+        });
+        project.updatedAt = new Date().toISOString();
+        showToast('Stage added to 2027 Gantt.');
+      }
+
+      project.expanded = true;
+      persistState({ type: 'upsert_stage', projectId });
+      closeStageFormModal();
+      renderApp();
+    }
+
+    // -----------------------------------------------------------------------
+    // Confirm Modal
+    // -----------------------------------------------------------------------
+    function confirmAction(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      state.confirmCallback = onConfirm;
+      document.getElementById('confirmActionBtn').onclick = () => {
+        const cb = state.confirmCallback;
+        closeConfirmModal();
+        if (cb) cb();
+      };
+      const modal = document.getElementById('confirmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      state.confirmCallback = null;
+      const modal = document.getElementById('confirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // -----------------------------------------------------------------------
+    // JSON Export / Import / Reset Demo
+    // -----------------------------------------------------------------------
+    function exportJSON() {
+      const payload = JSON.stringify(
+        {
+          exportedAt: new Date().toISOString(),
+          currency: state.currency,
+          endYear: state.endYear,
+          projects: state.projects,
+        },
+        null,
+        2
+      );
+      const blob = new Blob([payload], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `srp-sa-projects-${START_YEAR}-${state.endYear}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported projects JSON.');
+    }
+
+    function importJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const list = Array.isArray(parsed) ? parsed : parsed.projects;
+          if (!Array.isArray(list)) throw new Error('Invalid structure');
+          state.projects = list;
+          persistState();
+          renderApp();
+          showToast('Imported projects JSON.');
+        } catch {
+          showToast('Invalid JSON file.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function resetDemoData() {
+      const syncEnabled = hasSupabaseConfig();
+      confirmAction(
+        'Reset Demo Data',
+        syncEnabled
+          ? 'Restore the default SRP S&A 2027 sample projects and push them to Supabase (or keep local-only)?'
+          : 'Restore the default SRP S&A 2027 sample projects and discard local edits?',
+        () => {
+          state.projects = normalizeProjects(structuredClone(DEMO_PROJECTS));
+          if (syncEnabled) {
+            persistState({ type: 'reset_demo' });
+            showToast('Demo data restored & queued for Supabase sync.', 'warn');
+          } else {
+            persistLocalOnly();
+            showToast('Demo data restored locally.', 'warn');
+          }
+          renderApp();
+        }
+      );
+    }
+
+    // Escape key closes open modals/drawers
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeStageDetail();
+        closeStageFormModal();
+        closeProjectModal();
+        closeConfirmModal();
+        closeSupabaseModal();
+        closeSqlModal();
+      }
+    });
+
+    window.addEventListener('online', () => {
+      if (hasSupabaseConfig()) {
+        connectRealtime();
+        flushSyncQueue();
+      }
+    });
+
+    window.addEventListener('offline', () => {
+      if (hasSupabaseConfig()) {
+        setSyncStatus('queued', `Offline/Queued (${state.sync.queue.length})`);
+      }
+    });
+
+    // Boot
+    loadState();
+    renderApp();
+    if (hasSupabaseConfig()) {
+      connectRealtime();
+      syncNow();
+    } else {
+      setSyncStatus('disconnected', 'Local-only');
+    }
+  </script>
+</body>
+</html>
