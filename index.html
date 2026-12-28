@@ -7,6 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script>
     tailwind.config = {
       theme: {
@@ -16,7 +17,7 @@
           },
           colors: {
             srpGreen: {
-              DEFAULT: '#0d3a1e',
+              DEFAULT: '#007A33',
               dark: '#005C26',
               deep: '#00471D',
               soft: '#EBF6EF',
@@ -65,21 +66,11 @@
       box-shadow: 0 6px 14px -3px rgba(15, 23, 42, 0.22);
       filter: brightness(1.04);
     }
-
-   
-    .brand h1 {
-    margin: 0;
-    font-family: "Segoe UI", Roboto, Arial, sans-serif;
-    font-size: clamp(1.15rem, 2.2vw, 1.6rem);
-    letter-spacing: 0.08em;
-    color: #EAAA00;
-    font-weight: 800;
-  }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
   <!-- Top Header Bar -->
-  <header class="sticky top-0 z-30 bg-srpGreen border-b border-srpGreen-dark shadow-sm">
+  <header id="pageHeader" class="sticky top-0 z-50 bg-srpGreen border-b border-srpGreen-dark shadow-sm">
     <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
       <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3.5">
         <!-- Brand & External Link -->
@@ -1323,7 +1314,7 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
       const badgeClass = statusStyles[project.status] || statusStyles.Active;
 
       return `
-        <article class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <article class="bg-white rounded-2xl border border-slate-200 shadow-xs">
           <!-- Collapsible Header -->
           <div
             role="button"
@@ -1331,7 +1322,8 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
             aria-expanded="${project.expanded ? 'true' : 'false'}"
             onclick="toggleProjectExpand('${escapeHTML(project.id)}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleProjectExpand('${escapeHTML(project.id)}');}"
-            class="px-5 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 cursor-pointer hover:bg-slate-50/80 transition select-none"
+            class="sticky z-30 bg-white rounded-t-2xl ${project.expanded ? '' : 'rounded-b-2xl'} px-5 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 cursor-pointer hover:bg-slate-50 transition select-none shadow-2xs"
+            style="top: var(--header-h, 68px);"
           >
             <div class="flex items-start gap-3 min-w-0">
               <div class="mt-0.5 w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform ${project.expanded ? 'bg-srpGreen text-white rotate-90' : 'bg-slate-100 text-slate-600'}">
@@ -1512,6 +1504,9 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
                   <span class="truncate">${escapeHTML(stage.owner || 'Unassigned')}</span>
                   <span class="font-semibold text-slate-700 shrink-0">${formatCurrency(stage.budget, stageCur)}</span>
                 </div>
+                <div class="mt-0.5 text-[10px] font-medium text-slate-400 truncate">
+                  ${escapeHTML(formatShortDate(stage.startDate))} &ndash; ${escapeHTML(formatShortDate(stage.endDate))}
+                </div>
               </div>
 
               <!-- Timeline Bar Area -->
@@ -1534,16 +1529,16 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
         .join('');
 
       return `
-        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
-          <div class="gantt-scroll overflow-x-auto">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs">
+          <div class="gantt-scroll overflow-x-auto overflow-y-auto max-h-[75vh] rounded-xl">
             <div style="min-width: ${timelineMinWidth}px;">
-              <!-- Header Row -->
-              <div class="flex border-b border-slate-200 bg-slate-50">
+              <!-- Sticky Header Row -->
+              <div class="sticky top-0 z-20 flex border-b border-slate-200 bg-slate-50 shadow-xs">
                 <div class="sticky left-0 z-30 w-60 sm:w-72 shrink-0 bg-slate-100 border-r border-slate-200 px-3.5 py-2.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-600">
                   <span>Stage / Owner</span>
                   <span>Budget</span>
                 </div>
-                <div class="flex-1">
+                <div class="flex-1 bg-slate-50">
                   ${headerHTML}
                 </div>
               </div>
@@ -2373,6 +2368,15 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
     }
 
     // Boot
+    function updateHeaderHeight() {
+      const header = document.getElementById('pageHeader');
+      if (header) {
+        document.documentElement.style.setProperty('--header-h', `${header.offsetHeight}px`);
+      }
+    }
+
+    window.addEventListener('resize', updateHeaderHeight);
+
     function loadState() {
       loadSupabaseMeta();
       try {
@@ -2408,6 +2412,7 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
 
     loadState();
     renderApp();
+    updateHeaderHeight();
     if (hasSupabaseConfig()) {
       connectRealtime();
       syncNow();
