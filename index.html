@@ -1300,13 +1300,36 @@
 
     function setScale(scale) {
       state.scale = scale === 'weeks' ? 'weeks' : 'months';
-      persistState();
+      persistLocalOnly();
       updateScaleButtons();
       renderApp();
     }
 
     function setEndYear(year) {
       state.endYear = Math.max(START_YEAR, Number(year) || START_YEAR);
+      persistLocalOnly();
+      renderApp();
+    }
+
+    function toggleProjectExpand(projectId) {
+      const proj = state.projects.find((p) => p.id === projectId);
+      if (!proj) return;
+      proj.expanded = !proj.expanded;
+      persistLocalOnly();
+      renderApp();
+    }
+
+    function toggleStageExpand(projectId, stageId) {
+      const proj = state.projects.find((p) => p.id === projectId);
+      const stage = proj?.stages.find((s) => s.id === stageId);
+      if (!stage) return;
+      stage.expanded = stage.expanded === false ? true : false;
+      persistLocalOnly();
+      renderApp();
+    }
+
+    function setAllExpanded(expanded) {
+      state.projects.forEach((p) => (p.expanded = expanded));
       persistLocalOnly();
       renderApp();
     }
