@@ -693,109 +693,16 @@
 
   <script>
     // -----------------------------------------------------------------------
-    // Constants & Brand Swatches
+    // Constants, State & Core Helpers
     // -----------------------------------------------------------------------
     const STORAGE_KEY = 'srp_sa_project_center_2027_v1';
     const SB_CONFIG_KEY = 'srp_sa_supabase_config_v1';
     const SB_QUEUE_KEY = 'srp_sa_supabase_queue_v1';
     const DEFAULT_SUPABASE_URL = 'https://ewtbhsmhkspiareqojhh.supabase.co';
-    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_n1Cwhrei_ua2J6DUCpqLng_vaLPlBSJ'; // Paste your anon/publishable key here to auto-connect teammates
+    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_n1Cwhrei_ua2J6DUCpqLng_vaLPlBSJ';
     const START_YEAR = 2027;
     const YEAR_START = new Date(Date.UTC(START_YEAR, 0, 1));
     const PRESET_CURRENCIES = ['USD', 'IDR', 'EUR', 'GBP', 'THB', 'VND', 'SGD', 'MYR'];
-
-    const SQL_SETUP_SCRIPT = `-- SRP S&A Project Center (2027) — Supabase PostgreSQL Schema
-create extension if not exists pgcrypto;
-
--- 1. Updated-at trigger helper
-create or replace function public.srp_set_updated_at()
-returns trigger language plpgsql as $$
-begin
-  new.updated_at = timezone('utc', now());
-  return new;
-end;
-$$;
-
--- 2. Relational Projects table
-create table if not exists public.srp_projects (
-  id text primary key,
-  workspace_key text not null default 'srp-sa-2027',
-  name text not null,
-  code text not null default '',
-  status text not null default 'Active',
-  description text not null default '',
-  expanded boolean not null default false,
-  deleted boolean not null default false,
-  updated_at timestamptz not null default timezone('utc', now())
-);
-
-create index if not exists idx_srp_projects_workspace on public.srp_projects (workspace_key, updated_at desc);
-
-drop trigger if exists trg_srp_projects_updated_at on public.srp_projects;
-create trigger trg_srp_projects_updated_at
-before update on public.srp_projects
-for each row execute function public.srp_set_updated_at();
-
--- 3. Relational Stages table
-create table if not exists public.srp_stages (
-  id text primary key,
-  project_id text not null references public.srp_projects(id) on delete cascade,
-  workspace_key text not null default 'srp-sa-2027',
-  name text not null,
-  owner text not null default '',
-  budget numeric(12,2) not null default 0,
-  start_date date not null default '2027-01-01',
-  end_date date not null default '2027-03-31',
-  color text not null default '#007A3D',
-  notes text not null default '',
-  sort_order integer not null default 0,
-  sub_stages jsonb not null default '[]'::jsonb,
-  deleted boolean not null default false,
-  updated_at timestamptz not null default timezone('utc', now())
-);
-
-create index if not exists idx_srp_stages_project on public.srp_stages (project_id, sort_order);
-create index if not exists idx_srp_stages_workspace on public.srp_stages (workspace_key, updated_at desc);
-
-drop trigger if exists trg_srp_stages_updated_at on public.srp_stages;
-create trigger trg_srp_stages_updated_at
-before update on public.srp_stages
-for each row execute function public.srp_set_updated_at();
-
--- 4. Optional JSONB Snapshot table
-create table if not exists public.srp_project_center_state (
-  workspace_key text primary key,
-  payload jsonb not null default '{"projects":[]}'::jsonb,
-  updated_at timestamptz not null default timezone('utc', now())
-);
-
-drop trigger if exists trg_srp_state_updated_at on public.srp_project_center_state;
-create trigger trg_srp_state_updated_at
-before update on public.srp_project_center_state
-for each row execute function public.srp_set_updated_at();
-
--- 5. Row Level Security (workspace-scoped anon/authenticated policies)
-alter table public.srp_projects enable row level security;
-alter table public.srp_stages enable row level security;
-alter table public.srp_project_center_state enable row level security;
-
-drop policy if exists "srp_projects_workspace_policy" on public.srp_projects;
-create policy "srp_projects_workspace_policy" on public.srp_projects
-  for all using (true) with check (true);
-
-drop policy if exists "srp_stages_workspace_policy" on public.srp_stages;
-create policy "srp_stages_workspace_policy" on public.srp_stages
-  for all using (true) with check (true);
-
-drop policy if exists "srp_state_workspace_policy" on public.srp_project_center_state;
-create policy "srp_state_workspace_policy" on public.srp_project_center_state
-  for all using (true) with check (true);
-
--- 6. Realtime publication
-alter publication supabase_realtime add table public.srp_projects;
-alter publication supabase_realtime add table public.srp_stages;
-alter publication supabase_realtime add table public.srp_project_center_state;`;
-
     const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
     const COLOR_SWATCHES = [
@@ -816,6 +723,7 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
         code: 'SRP-SA-2027-01',
         status: 'Active',
         description: 'Regional alignment, auditor calibration, and digital checklist deployment across key rice-producing countries.',
+        currency: 'USD',
         expanded: true,
         updatedAt: '2026-12-01T00:00:00.000Z',
         stages: [
@@ -824,10 +732,13 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
             name: 'Stakeholder Consultation',
             owner: 'Maya Lin',
             budget: 35000,
+            currency: 'USD',
             startDate: '2027-01-04',
             endDate: '2027-03-19',
             color: '#007A33',
             notes: 'Gather feedback from national platforms, millers, and CABs.',
+            expanded: true,
+            subStages: [],
             updatedAt: '2026-12-01T00:00:00.000Z',
           },
           {
@@ -835,81 +746,72 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
             name: 'Drafting & Technical Review',
             owner: 'Rafi Pratama',
             budget: 42000,
+            currency: 'USD',
             startDate: '2027-03-22',
             endDate: '2027-06-30',
             color: '#EAAA00',
             notes: 'Incorporate TAC revisions and publish release candidate.',
-            updatedAt: '2026-12-01T00:00:00.000Z',
-          },
-          {
-            id: 'st-d1-3',
-            name: 'Auditor Calibration Workshops',
-            owner: 'Elena Gomez',
-            budget: 58000,
-            startDate: '2027-07-05',
-            endDate: '2027-10-15',
-            color: '#0D9488',
-            notes: 'Conduct virtual and field calibration in SEA and South Asia.',
-            updatedAt: '2026-12-01T00:00:00.000Z',
-          },
-          {
-            id: 'st-d1-4',
-            name: 'Final Release & Go-Live',
-            owner: 'David Okafor',
-            budget: 24000,
-            startDate: '2027-10-18',
-            endDate: '2027-12-17',
-            color: '#005C26',
-            notes: 'Official launch and transition support.',
-            updatedAt: '2026-12-01T00:00:00.000Z',
-          },
-        ],
-      },
-      {
-        id: 'proj-demo-2',
-        name: 'Assurance System Digital Portal',
-        code: 'SRP-SA-2027-02',
-        status: 'Planned',
-        description: 'Automated certificate tracking, CB performance dashboards, and audit data ingestion.',
-        expanded: false,
-        updatedAt: '2026-12-01T00:00:00.000Z',
-        stages: [
-          {
-            id: 'st-d2-1',
-            name: 'Discovery & UX Wireframes',
-            owner: 'Siti Rahma',
-            budget: 22000,
-            startDate: '2027-02-01',
-            endDate: '2027-04-09',
-            color: '#0284C7',
-            notes: 'Map CAB upload workflows and SLA metrics.',
-            updatedAt: '2026-12-01T00:00:00.000Z',
-          },
-          {
-            id: 'st-d2-2',
-            name: 'Core Platform Build',
-            owner: 'Liam Chen',
-            budget: 85000,
-            startDate: '2027-04-12',
-            endDate: '2027-09-24',
-            color: '#334155',
-            notes: 'API integration, role-based access, and reporting engine.',
-            updatedAt: '2026-12-01T00:00:00.000Z',
-          },
-          {
-            id: 'st-d2-3',
-            name: 'Pilot Onboarding',
-            owner: 'Siti Rahma',
-            budget: 19000,
-            startDate: '2027-10-01',
-            endDate: '2027-12-10',
-            color: '#C48D00',
-            notes: 'Onboard 5 certification bodies for live UAT.',
+            expanded: true,
+            subStages: [],
             updatedAt: '2026-12-01T00:00:00.000Z',
           },
         ],
       },
     ];
+
+    let state = {
+      scale: 'months',
+      currency: 'USD',
+      endYear: 2027,
+      projects: [],
+      activeStageRef: null,
+      confirmCallback: null,
+      sync: {
+        status: 'disconnected',
+        statusMessage: 'Local-only',
+        config: {
+          url: DEFAULT_SUPABASE_URL,
+          anonKey: DEFAULT_SUPABASE_ANON_KEY,
+          schema: 'public',
+          mode: 'relational',
+          workspace: 'srp-sa-2027',
+          realtime: true,
+          rlsFriendly: true,
+        },
+        queue: [],
+        socket: null,
+        reconnectTimer: null,
+        syncing: false,
+      },
+    };
+
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const styles = {
+        success: 'bg-srpGreen text-white border-srpGreen-dark',
+        warn: 'bg-srpGold-soft text-slate-900 border-srpGold-border',
+        error: 'bg-red-600 text-white border-red-700',
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-lg text-xs font-semibold transition-all duration-200 ${styles[type] || styles.success}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(6px)';
+        setTimeout(() => el.remove(), 220);
+      }, 3200);
+    }
 
     function formatCurrency(value, currencyCode = null) {
       const num = Number(value) || 0;
@@ -933,45 +835,339 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
       return (stage?.currency || project?.currency || state.currency || 'USD').toUpperCase();
     }
 
-    function getStageBudgetTotals(stage, project) {
-      const totals = new Map();
-      const subs = Array.isArray(stage?.subStages) ? stage.subStages : [];
-      if (subs.length > 0) {
-        subs.forEach((sub) => {
-          const cur = getStageCurrency(sub, project);
-          totals.set(cur, (totals.get(cur) || 0) + (Number(sub.budget) || 0));
-        });
-      } else {
-        const cur = getStageCurrency(stage, project);
-        totals.set(cur, Number(stage?.budget) || 0);
+    function readCurrencyFromControls(selectId, customId, fallback = 'USD') {
+      const sel = document.getElementById(selectId);
+      const custom = document.getElementById(customId);
+      if (!sel) return (fallback || 'USD').toUpperCase();
+      if (sel.value === 'CUSTOM') {
+        const cleaned = String(custom?.value || '').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
+        return cleaned || (fallback || 'USD').toUpperCase();
       }
-      return totals;
+      return (sel.value || fallback || 'USD').toUpperCase();
     }
 
-    function formatBudgetTotalsMap(totals, fallbackCurrency = 'USD') {
-      if (!totals || totals.size === 0) return formatCurrency(0, fallbackCurrency);
-      return Array.from(totals.entries())
-        .map(([cur, amt]) => formatCurrency(amt, cur))
-        .join(' + ');
+    function applyCurrencyToControls(selectId, customId, code) {
+      const curEl = document.getElementById(selectId);
+      const customEl = document.getElementById(customId);
+      if (!curEl || !customEl) return;
+      const cur = (code || 'USD').toUpperCase();
+      if (PRESET_CURRENCIES.includes(cur)) {
+        curEl.value = cur;
+        customEl.classList.add('hidden');
+      } else {
+        curEl.value = 'CUSTOM';
+        customEl.value = cur;
+        customEl.classList.remove('hidden');
+      }
     }
 
-    function formatStageBudgetSummary(stage, project) {
-      return formatBudgetTotalsMap(getStageBudgetTotals(stage, project), getStageCurrency(stage, project));
+    function loadSupabaseMeta() {
+      try {
+        const rawCfg = localStorage.getItem(SB_CONFIG_KEY);
+        if (rawCfg) state.sync.config = { ...state.sync.config, ...JSON.parse(rawCfg) };
+        const rawQueue = localStorage.getItem(SB_QUEUE_KEY);
+        if (rawQueue) {
+          const parsedQueue = JSON.parse(rawQueue);
+          if (Array.isArray(parsedQueue)) state.sync.queue = parsedQueue;
+        }
+      } catch (err) {
+        console.warn('Failed to load Supabase config/queue:', err);
+      }
     }
 
-    function formatProjectBudgetSummary(project) {
-      const stages = Array.isArray(project?.stages) ? project.stages : [];
-      if (stages.length === 0) return formatCurrency(0, getProjectCurrency(project));
-      const totals = new Map();
-      stages.forEach((s) => {
-        const stTotals = getStageBudgetTotals(s, project);
-        stTotals.forEach((amt, cur) => {
-          totals.set(cur, (totals.get(cur) || 0) + amt);
-        });
+    function persistSupabaseMeta() {
+      try {
+        localStorage.setItem(SB_CONFIG_KEY, JSON.stringify(state.sync.config));
+        localStorage.setItem(SB_QUEUE_KEY, JSON.stringify(state.sync.queue));
+      } catch (err) {
+        console.warn('Failed to persist Supabase metadata:', err);
+      }
+    }
+
+    function setSyncStatus(status, label) {
+      state.sync.status = status;
+      state.sync.statusMessage = label;
+      const dotColors = {
+        disconnected: 'bg-slate-400',
+        connecting: 'bg-amber-400 animate-pulse',
+        synced: 'bg-srpGreen',
+        realtime: 'bg-emerald-500 ring-2 ring-srpGold',
+        queued: 'bg-srpGold-dark',
+        error: 'bg-red-600',
+      };
+      const dotClass = dotColors[status] || 'bg-slate-400';
+      const dot = document.getElementById('syncStatusDot');
+      const lbl = document.getElementById('syncStatusLabel');
+      const qBadge = document.getElementById('syncQueueBadge');
+      const mDot = document.getElementById('modalSyncDot');
+      const mText = document.getElementById('modalSyncText');
+      if (dot) dot.className = `w-2.5 h-2.5 rounded-full ${dotClass}`;
+      if (lbl) lbl.textContent = label;
+      if (mDot) mDot.className = `w-2.5 h-2.5 rounded-full ${dotClass}`;
+      if (mText) mText.textContent = label;
+      if (qBadge) {
+        qBadge.textContent = `${state.sync.queue.length}`;
+        qBadge.classList.toggle('hidden', state.sync.queue.length === 0);
+      }
+    }
+
+    function hasSupabaseConfig() {
+      const { url, anonKey } = state.sync.config;
+      return Boolean(url && url.trim() && anonKey && anonKey.trim());
+    }
+
+    function getSupabaseHeaders() {
+      const cfg = state.sync.config;
+      const key = cfg.anonKey.trim();
+      const headers = {
+        apikey: key,
+        'Content-Type': 'application/json',
+        'Accept-Profile': cfg.schema || 'public',
+        'Content-Profile': cfg.schema || 'public',
+      };
+      if (key.startsWith('eyJ')) headers.Authorization = `Bearer ${key}`;
+      if (cfg.rlsFriendly) headers['x-srp-workspace'] = cfg.workspace || 'srp-sa-2027';
+      return headers;
+    }
+
+    function getSupabaseRestUrl(table, query = '') {
+      const base = state.sync.config.url.trim().replace(/\/+$/, '');
+      return `${base}/rest/v1/${encodeURIComponent(table)}${query}`;
+    }
+
+    function enqueueSyncOp(op) {
+      state.sync.queue.push({ ...op, queuedAt: new Date().toISOString() });
+      persistSupabaseMeta();
+      if (hasSupabaseConfig()) setSyncStatus('queued', `Offline/Queued (${state.sync.queue.length})`);
+    }
+
+    function normalizeProjects(list) {
+      const nowIso = new Date().toISOString();
+      return (Array.isArray(list) ? list : []).map((p) => {
+        const projCur = (p.currency || state.currency || 'USD').toUpperCase();
+        return {
+          ...p,
+          currency: projCur,
+          expanded: Boolean(p.expanded),
+          updatedAt: p.updatedAt || p.updated_at || nowIso,
+          stages: (Array.isArray(p.stages) ? p.stages : []).map((s, sIdx) => ({
+            ...s,
+            budget: Number(s.budget) || 0,
+            currency: (s.currency || projCur).toUpperCase(),
+            color: s.color || '#007A33',
+            sortOrder: s.sortOrder ?? sIdx,
+            expanded: s.expanded !== false,
+            subStages: Array.isArray(s.subStages) ? s.subStages : [],
+            updatedAt: s.updatedAt || s.updated_at || nowIso,
+          })),
+        };
       });
-      return formatBudgetTotalsMap(totals, getProjectCurrency(project));
     }
 
+    function persistLocalOnly() {
+      try {
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({
+            scale: state.scale,
+            currency: state.currency,
+            endYear: state.endYear,
+            projects: state.projects,
+          })
+        );
+      } catch (err) {
+        showToast('Unable to save changes to localStorage.', 'error');
+      }
+    }
+
+    function persistState(syncOp = null) {
+      persistLocalOnly();
+      if (!hasSupabaseConfig()) {
+        setSyncStatus('disconnected', 'Local-only');
+        return;
+      }
+      if (!navigator.onLine) {
+        if (syncOp) enqueueSyncOp(syncOp);
+        setSyncStatus('queued', `Offline/Queued (${state.sync.queue.length})`);
+        return;
+      }
+      if (syncOp) enqueueSyncOp(syncOp);
+      if (typeof flushSyncQueue === 'function') flushSyncQueue();
+    }
+
+    function openProjectModal(projectId = null) {
+      const form = document.getElementById('projectForm');
+      if (form) form.reset();
+      const draftContainer = document.getElementById('draftStagesContainer');
+      if (draftContainer) draftContainer.innerHTML = '';
+
+      if (projectId) {
+        const proj = state.projects.find((p) => p.id === projectId);
+        if (!proj) return;
+        document.getElementById('projectModalTitle').textContent = 'Edit Project';
+        document.getElementById('projectEditId').value = proj.id;
+        document.getElementById('projectName').value = proj.name;
+        document.getElementById('projectCode').value = proj.code || '';
+        document.getElementById('projectStatus').value = proj.status || 'Active';
+        document.getElementById('projectDescription').value = proj.description || '';
+        applyCurrencyToControls('projectCurrencySelect', 'projectCustomCurrencyInput', getProjectCurrency(proj));
+        document.getElementById('draftStagesSection').classList.add('hidden');
+      } else {
+        document.getElementById('projectModalTitle').textContent = 'Add New Project';
+        document.getElementById('projectEditId').value = '';
+        applyCurrencyToControls('projectCurrencySelect', 'projectCustomCurrencyInput', state.currency || 'USD');
+        document.getElementById('draftStagesSection').classList.remove('hidden');
+        addDraftStageRow();
+      }
+      const modal = document.getElementById('projectModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeProjectModal() {
+      const modal = document.getElementById('projectModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function addDraftStageRow() {
+      const container = document.getElementById('draftStagesContainer');
+      if (!container) return;
+      const idx = container.children.length;
+      const defaultColor = COLOR_SWATCHES[idx % COLOR_SWATCHES.length].hex;
+      const row = document.createElement('div');
+      row.className = 'draft-stage-row p-3.5 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end';
+      row.innerHTML = `
+        <div class="sm:col-span-3">
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Stage Name</label>
+          <input type="text" class="draft-name w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" placeholder="Stage ${idx + 1}" required />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Owner</label>
+          <input type="text" class="draft-owner w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" placeholder="Lead name" required />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Budget (optional)</label>
+          <input type="number" class="draft-budget w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" min="0" step="100" placeholder="Optional" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Start</label>
+          <input type="date" class="draft-start w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" min="2027-01-01" max="2035-12-31" value="2027-01-11" required />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">End</label>
+          <input type="date" class="draft-end w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" min="2027-01-01" max="2035-12-31" value="2027-03-26" required />
+        </div>
+        <div class="sm:col-span-1 flex items-center gap-1.5">
+          <input type="color" class="draft-color w-9 h-8 rounded cursor-pointer border border-slate-300 bg-white" value="${defaultColor}" title="Fill color" />
+          <button type="button" onclick="this.closest('.draft-stage-row').remove()" class="p-1.5 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer" title="Remove row">✕</button>
+        </div>
+      `;
+      container.appendChild(row);
+    }
+
+    function saveProject(event) {
+      event.preventDefault();
+      const editId = document.getElementById('projectEditId').value;
+      const name = document.getElementById('projectName').value.trim();
+      const code = document.getElementById('projectCode').value.trim();
+      const status = document.getElementById('projectStatus').value;
+      const description = document.getElementById('projectDescription').value.trim();
+      const currency = readCurrencyFromControls('projectCurrencySelect', 'projectCustomCurrencyInput', state.currency || 'USD');
+      if (!name) return;
+
+      if (editId) {
+        const proj = state.projects.find((p) => p.id === editId);
+        if (!proj) return;
+        proj.name = name;
+        proj.code = code;
+        proj.status = status;
+        proj.description = description;
+        proj.currency = currency;
+        proj.updatedAt = new Date().toISOString();
+        showToast('Project updated.');
+        persistState({ type: 'upsert_project', projectId: proj.id });
+      } else {
+        const stages = [];
+        document.querySelectorAll('.draft-stage-row').forEach((row, i) => {
+          const sName = row.querySelector('.draft-name').value.trim();
+          const owner = row.querySelector('.draft-owner').value.trim();
+          const budget = Number(row.querySelector('.draft-budget').value) || 0;
+          let startDate = row.querySelector('.draft-start').value || '2027-01-01';
+          let endDate = row.querySelector('.draft-end').value || '2027-03-31';
+          if (endDate < startDate) endDate = startDate;
+          const color = row.querySelector('.draft-color').value || '#007A33';
+          if (sName) {
+            stages.push({
+              id: `st-${Date.now()}-${i}`,
+              name: sName,
+              owner,
+              budget,
+              currency,
+              startDate,
+              endDate,
+              color,
+              notes: '',
+              expanded: true,
+              subStages: [],
+              updatedAt: new Date().toISOString(),
+            });
+          }
+        });
+        const newId = `proj-${Date.now()}`;
+        state.projects.unshift({
+          id: newId,
+          name,
+          code: code || `SRP-SA-2027-0${state.projects.length + 1}`,
+          status,
+          description,
+          currency,
+          expanded: true,
+          updatedAt: new Date().toISOString(),
+          stages,
+        });
+        showToast('New project created.');
+        persistState({ type: 'upsert_project', projectId: newId });
+      }
+      closeProjectModal();
+      renderApp();
+    }
+
+    function confirmAction(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      state.confirmCallback = onConfirm;
+      document.getElementById('confirmActionBtn').onclick = () => {
+        const cb = state.confirmCallback;
+        closeConfirmModal();
+        if (cb) cb();
+      };
+      const modal = document.getElementById('confirmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      state.confirmCallback = null;
+      const modal = document.getElementById('confirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmDeleteProject(projectId) {
+      const proj = state.projects.find((p) => p.id === projectId);
+      if (!proj) return;
+      confirmAction('Delete Project', `Are you sure you want to delete "${proj.name}" and all its stages?`, () => {
+        state.projects = state.projects.filter((p) => p.id !== projectId);
+        persistState({ type: 'delete_project', projectId });
+        renderApp();
+        showToast('Project deleted.');
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // Timeline, Currency, & Rendering Helpers
+    // -----------------------------------------------------------------------
     function getTimelineBounds() {
       const endYear = Math.max(START_YEAR, Number(state.endYear) || START_YEAR);
       const totalYears = endYear - START_YEAR + 1;
@@ -1025,171 +1221,43 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
       return lum > 0.56 ? '#0f172a' : '#ffffff';
     }
 
-    function escapeHTML(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
-
-    // -----------------------------------------------------------------------
-    // Application State
-    // -----------------------------------------------------------------------
-    let state = {
-      scale: 'months', // 'months' | 'weeks'
-      currency: 'USD',
-      endYear: 2027,
-      projects: [],
-      activeStageRef: null, // { projectId, stageId }
-      confirmCallback: null,
-      sync: {
-        status: 'disconnected', // 'disconnected' | 'connecting' | 'synced' | 'realtime' | 'queued' | 'error'
-        statusMessage: 'Local-only',
-        config: {
-          url: DEFAULT_SUPABASE_URL,
-          anonKey: DEFAULT_SUPABASE_ANON_KEY,
-          schema: 'public',
-          mode: 'relational', // 'relational' | 'jsonb'
-          workspace: 'srp-sa-2027',
-          realtime: true,
-          rlsFriendly: true,
-        },
-        queue: [],
-        socket: null,
-        reconnectTimer: null,
-        syncing: false,
-      },
-    };
-
-    function loadSupabaseMeta() {
-      try {
-        const rawCfg = localStorage.getItem(SB_CONFIG_KEY);
-        if (rawCfg) {
-          state.sync.config = { ...state.sync.config, ...JSON.parse(rawCfg) };
-        }
-        const rawQueue = localStorage.getItem(SB_QUEUE_KEY);
-        if (rawQueue) {
-          const parsedQueue = JSON.parse(rawQueue);
-          if (Array.isArray(parsedQueue)) state.sync.queue = parsedQueue;
-        }
-      } catch (err) {
-        console.warn('Failed to load Supabase config/queue:', err);
+    function getStageBudgetTotalsMap(stage, project) {
+      const map = new Map();
+      const subs = Array.isArray(stage?.subStages) ? stage.subStages : [];
+      if (subs.length > 0) {
+        subs.forEach((sub) => {
+          const cur = (sub.currency || stage.currency || project?.currency || state.currency || 'USD').toUpperCase();
+          map.set(cur, (map.get(cur) || 0) + (Number(sub.budget) || 0));
+        });
+      } else {
+        const cur = getStageCurrency(stage, project);
+        map.set(cur, Number(stage?.budget) || 0);
       }
+      return map;
     }
 
-    function persistSupabaseMeta() {
-      try {
-        localStorage.setItem(SB_CONFIG_KEY, JSON.stringify(state.sync.config));
-        localStorage.setItem(SB_QUEUE_KEY, JSON.stringify(state.sync.queue));
-      } catch (err) {
-        console.warn('Failed to persist Supabase metadata:', err);
-      }
+    function formatStageBudgetSummary(stage, project) {
+      const map = getStageBudgetTotalsMap(stage, project);
+      return Array.from(map.entries())
+        .map(([cur, amt]) => formatCurrency(amt, cur))
+        .join(' + ');
     }
 
-    function setSyncStatus(status, label) {
-      state.sync.status = status;
-      state.sync.statusMessage = label;
-      const dotColors = {
-        disconnected: 'bg-slate-400',
-        connecting: 'bg-amber-400 animate-pulse',
-        synced: 'bg-srpGreen',
-        realtime: 'bg-emerald-500 ring-2 ring-srpGold',
-        queued: 'bg-srpGold-dark',
-        error: 'bg-red-600',
-      };
-      const dotClass = dotColors[status] || 'bg-slate-400';
-
-      const dot = document.getElementById('syncStatusDot');
-      const lbl = document.getElementById('syncStatusLabel');
-      const qBadge = document.getElementById('syncQueueBadge');
-      const mDot = document.getElementById('modalSyncDot');
-      const mText = document.getElementById('modalSyncText');
-
-      if (dot) dot.className = `w-2.5 h-2.5 rounded-full ${dotClass}`;
-      if (lbl) lbl.textContent = label;
-      if (mDot) mDot.className = `w-2.5 h-2.5 rounded-full ${dotClass}`;
-      if (mText) mText.textContent = label;
-
-      if (qBadge) {
-        const qLen = state.sync.queue.length;
-        if (qLen > 0) {
-          qBadge.textContent = `${qLen}`;
-          qBadge.classList.remove('hidden');
-        } else {
-          qBadge.classList.add('hidden');
-        }
-      }
-    }
-
-    function hasSupabaseConfig() {
-      const { url, anonKey } = state.sync.config;
-      return Boolean(url && url.trim() && anonKey && anonKey.trim());
-    }
-
-    function getSupabaseHeaders() {
-      const cfg = state.sync.config;
-      const key = cfg.anonKey.trim();
-      const headers = {
-        apikey: key,
-        'Content-Type': 'application/json',
-        'Accept-Profile': cfg.schema || 'public',
-        'Content-Profile': cfg.schema || 'public',
-      };
-      // Only send Bearer token for legacy JWT anon keys (eyJ...);
-      // newer sb_publishable_... keys use the apikey header only.
-      if (key.startsWith('eyJ')) {
-        headers.Authorization = `Bearer ${key}`;
-      }
-      if (cfg.rlsFriendly) {
-        headers['x-srp-workspace'] = cfg.workspace || 'srp-sa-2027';
-      }
-      return headers;
-    }
-
-    function getSupabaseRestUrl(table, query = '') {
-      const base = state.sync.config.url.trim().replace(/\/+$/, '');
-      return `${base}/rest/v1/${encodeURIComponent(table)}${query}`;
-    }
-
-    function enqueueSyncOp(op) {
-      state.sync.queue.push({ ...op, queuedAt: new Date().toISOString() });
-      persistSupabaseMeta();
-      if (hasSupabaseConfig()) {
-        setSyncStatus('queued', `Offline/Queued (${state.sync.queue.length})`);
-      }
-    }
-
-    function normalizeProjects(list) {
-      const nowIso = new Date().toISOString();
-      return (Array.isArray(list) ? list : []).map((p, pIdx) => {
-        const projCur = (p.currency || state.currency || 'USD').toUpperCase();
-        return {
-          ...p,
-          currency: projCur,
-          expanded: Boolean(p.expanded),
-          updatedAt: p.updatedAt || p.updated_at || nowIso,
-          stages: (Array.isArray(p.stages) ? p.stages : []).map((s, sIdx) => ({
-            ...s,
-            budget: Number(s.budget) || 0,
-            currency: (s.currency || projCur).toUpperCase(),
-            color: s.color || '#007A3D',
-            sortOrder: s.sortOrder ?? sIdx,
-            expanded: s.expanded !== false,
-            updatedAt: s.updatedAt || s.updated_at || nowIso,
-            subStages: (Array.isArray(s.subStages) ? s.subStages : []).map((sub, subIdx) => ({
-              ...sub,
-              budget: Number(sub.budget) || 0,
-              currency: (sub.currency || s.currency || projCur).toUpperCase(),
-              color: sub.color || s.color || '#0D9488',
-              sortOrder: sub.sortOrder ?? subIdx,
-              updatedAt: sub.updatedAt || sub.updated_at || nowIso,
-            })),
-          })),
-        };
+    function formatProjectBudgetSummary(project) {
+      const stages = Array.isArray(project?.stages) ? project.stages : [];
+      if (stages.length === 0) return formatCurrency(0, getProjectCurrency(project));
+      const totals = new Map();
+      stages.forEach((stage) => {
+        const sMap = getStageBudgetTotalsMap(stage, project);
+        sMap.forEach((amt, cur) => {
+          totals.set(cur, (totals.get(cur) || 0) + amt);
+        });
       });
+      return Array.from(totals.entries())
+        .map(([cur, amt]) => formatCurrency(amt, cur))
+        .join(' + ');
     }
+
     function handleModalCurrencyChange(code, customInputId) {
       const customInput = document.getElementById(customInputId);
       if (code === 'CUSTOM') {
@@ -1212,63 +1280,22 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
       if (inputId === 'stageCustomCurrencyInput') {
         const lbl = document.getElementById('stageFormCurrencyLabel');
         if (lbl) lbl.textContent = cleaned;
-      } else if (!inputId) {
-        state.currency = cleaned;
-        persistLocalOnly();
-        renderApp();
-        showToast(`Currency updated to ${cleaned}.`);
-      }
-    }
-
-    function readCurrencyFromControls(selectId, customId, fallback = 'USD') {
-      const sel = document.getElementById(selectId);
-      const custom = document.getElementById(customId);
-      if (!sel) return (fallback || 'USD').toUpperCase();
-      if (sel.value === 'CUSTOM') {
-        const cleaned = String(custom?.value || '').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
-        return cleaned || (fallback || 'USD').toUpperCase();
-      }
-      return (sel.value || fallback || 'USD').toUpperCase();
-    }
-
-    function applyCurrencyToControls(selectId, customId, code) {
-      const curEl = document.getElementById(selectId);
-      const customEl = document.getElementById(customId);
-      if (!curEl || !customEl) return;
-      const cur = (code || 'USD').toUpperCase();
-      if (PRESET_CURRENCIES.includes(cur)) {
-        curEl.value = cur;
-        customEl.classList.add('hidden');
-      } else {
-        curEl.value = 'CUSTOM';
-        customEl.value = cur;
-        customEl.classList.remove('hidden');
       }
     }
 
     function syncToolbarControls() {
       const yearEl = document.getElementById('endYearSelect');
       if (yearEl) yearEl.value = String(state.endYear || START_YEAR);
-
-      const cur = (state.currency || 'USD').toUpperCase();
-      applyCurrencyToControls('currencySelect', 'customCurrencyInput', cur);
     }
 
     function updateScaleButtons() {
       const btnMonths = document.getElementById('btnScaleMonths');
       const btnWeeks = document.getElementById('btnScaleWeeks');
       if (!btnMonths || !btnWeeks) return;
-
       const activeClass = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer bg-srpGreen text-white shadow-xs';
       const inactiveClass = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer text-slate-600 hover:text-slate-900 hover:bg-white/70';
-
-      if (state.scale === 'weeks') {
-        btnWeeks.className = activeClass;
-        btnMonths.className = inactiveClass;
-      } else {
-        btnMonths.className = activeClass;
-        btnWeeks.className = inactiveClass;
-      }
+      btnWeeks.className = state.scale === 'weeks' ? activeClass : inactiveClass;
+      btnMonths.className = state.scale === 'months' ? activeClass : inactiveClass;
     }
 
     function setScale(scale) {
@@ -1319,7 +1346,12 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
           (s) =>
             s.name.toLowerCase().includes(q) ||
             (s.owner || '').toLowerCase().includes(q) ||
-            (s.notes || '').toLowerCase().includes(q)
+            (s.notes || '').toLowerCase().includes(q) ||
+            (s.subStages || []).some(
+              (sub) =>
+                sub.name.toLowerCase().includes(q) ||
+                (sub.owner || '').toLowerCase().includes(q)
+            )
         );
         return inProj || inStages;
       });
@@ -1328,11 +1360,9 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
     function renderApp() {
       syncToolbarControls();
       updateScaleButtons();
-
       const container = document.getElementById('projectsList');
       if (!container) return;
       const projects = getFilteredProjects();
-
       if (projects.length === 0) {
         container.innerHTML = `
           <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
@@ -1343,7 +1373,6 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
         `;
         return;
       }
-
       container.innerHTML = projects.map((project) => renderProjectCard(project)).join('');
     }
 
@@ -1351,7 +1380,6 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
       const budgetSummary = formatProjectBudgetSummary(project);
       const owners = [...new Set(project.stages.map((s) => s.owner).filter(Boolean))];
       const ownerSummary = owners.length ? owners.slice(0, 2).join(', ') + (owners.length > 2 ? ` +${owners.length - 2}` : '') : 'Unassigned';
-
       let spanText = 'No dates set';
       if (project.stages.length > 0) {
         const starts = project.stages.map((s) => s.startDate).sort();
@@ -1370,15 +1398,13 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
 
       return `
         <article class="bg-white rounded-2xl border border-slate-200 shadow-xs">
-          <!-- Collapsible Header -->
           <div
             role="button"
             tabindex="0"
             aria-expanded="${project.expanded ? 'true' : 'false'}"
             onclick="toggleProjectExpand('${escapeHTML(project.id)}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleProjectExpand('${escapeHTML(project.id)}');}"
-            class="sticky z-30 bg-white rounded-t-2xl ${project.expanded ? '' : 'rounded-b-2xl'} px-5 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 cursor-pointer hover:bg-slate-50 transition select-none shadow-2xs"
-            style="top: var(--header-h, 68px);"
+            class="sticky top-[var(--header-h,68px)] z-30 bg-white rounded-t-2xl ${project.expanded ? '' : 'rounded-b-2xl'} px-5 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 cursor-pointer hover:bg-slate-50 transition select-none"
           >
             <div class="flex items-start gap-3 min-w-0">
               <div class="mt-0.5 w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform ${project.expanded ? 'bg-srpGreen text-white rotate-90' : 'bg-slate-100 text-slate-600'}">
@@ -1395,8 +1421,6 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
                 ${project.description ? `<p class="text-xs text-slate-500 mt-0.5 line-clamp-1">${escapeHTML(project.description)}</p>` : ''}
               </div>
             </div>
-
-            <!-- Summary Metadata -->
             <div class="flex flex-wrap items-center gap-2 sm:gap-3 pl-10 lg:pl-0 shrink-0 text-xs">
               <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
                 ${project.stages.length} ${project.stages.length === 1 ? 'stage' : 'stages'}
@@ -1410,12 +1434,10 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
               <span class="text-slate-500 font-medium">${escapeHTML(spanText)}</span>
             </div>
           </div>
-
-          <!-- Expanded Body: Gantt + Actions -->
           ${
             project.expanded
               ? `
-            <div class="accordion-content border-t border-slate-200 bg-slate-50/50 p-4 sm:p-5 space-y-4">
+            <div class="accordion-content border-t border-slate-200 bg-slate-50/50 p-4 sm:p-5 space-y-4 rounded-b-2xl">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2 text-xs text-slate-600">
                   <span class="font-bold text-srpGreen-dark">${rangeLabel} Gantt Chart</span>
@@ -1446,7 +1468,6 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
                   </button>
                 </div>
               </div>
-
               ${renderGanttChart(project)}
             </div>
           `
@@ -1456,9 +1477,6 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
       `;
     }
 
-    // -----------------------------------------------------------------------
-    // 2027 Gantt Chart Renderer (12 Months & 52 Weeks)
-    // -----------------------------------------------------------------------
     function renderGanttChart(project) {
       if (project.stages.length === 0) {
         return `
@@ -1476,14 +1494,12 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
       }
 
       const isWeeks = state.scale === 'weeks';
-      const { startYear, endYear, totalYears, totalDays } = getTimelineBounds();
+      const { startYear, totalYears, totalDays } = getTimelineBounds();
       const totalMonths = totalYears * 12;
       const totalWeeks = totalYears * 52;
       const timelineMinWidth = isWeeks ? totalYears * 1650 : Math.max(980, totalYears * 860);
-
       const years = Array.from({ length: totalYears }, (_, i) => startYear + i);
 
-      // Build header columns
       let headerHTML = '';
       let gridColumnsHTML = '';
 
@@ -1498,45 +1514,24 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
             `);
           });
         });
-        headerHTML = `
-          <div class="grid" style="grid-template-columns: repeat(${totalMonths}, minmax(0, 1fr));">
-            ${monthCells.join('')}
-          </div>
-        `;
-        gridColumnsHTML = `
-          <div class="absolute inset-0 grid pointer-events-none" style="grid-template-columns: repeat(${totalMonths}, minmax(0, 1fr));">
-            ${Array.from({ length: totalMonths }, (_, i) => `<div class="border-r ${i % 12 === 11 ? 'border-slate-400/70' : 'border-slate-200/80'} last:border-r-0 h-full"></div>`).join('')}
-          </div>
-        `;
+        headerHTML = `<div class="grid" style="grid-template-columns: repeat(${totalMonths}, minmax(0, 1fr));">${monthCells.join('')}</div>`;
+        gridColumnsHTML = `<div class="absolute inset-0 grid pointer-events-none" style="grid-template-columns: repeat(${totalMonths}, minmax(0, 1fr));">${Array.from({ length: totalMonths }, (_, i) => `<div class="border-r ${i % 12 === 11 ? 'border-slate-400/70' : 'border-slate-200/80'} last:border-r-0 h-full"></div>`).join('')}</div>`;
       } else {
         const topCells = [];
         years.forEach((yr) => {
           MONTH_NAMES.forEach((m, idx) => {
             const wSpan = idx < 11 ? 4 : 8;
-            topCells.push(
-              `<div class="py-1.5 text-center text-[11px] font-bold text-srpGreen-dark bg-srpGreen-soft/60 border-r border-slate-200 last:border-r-0" style="grid-column: span ${wSpan};">${m} ${yr}</div>`
-            );
+            topCells.push(`<div class="py-1.5 text-center text-[11px] font-bold text-srpGreen-dark bg-srpGreen-soft/60 border-r border-slate-200 last:border-r-0" style="grid-column: span ${wSpan};">${m} ${yr}</div>`);
           });
         });
         const weekRow = Array.from({ length: totalWeeks }, (_, i) => {
           const w = (i % 52) + 1;
           return `<div class="py-1.5 text-center text-[10px] font-semibold text-slate-600 border-r border-slate-200/80 last:border-r-0 ${w === 1 ? 'bg-srpGold-soft/70 font-bold' : w % 4 === 1 ? 'bg-slate-100/80 font-bold' : 'bg-white'}">W${w}</div>`;
         }).join('');
-
-        headerHTML = `
-          <div>
-            <div class="grid border-b border-slate-200" style="grid-template-columns: repeat(${totalWeeks}, minmax(0, 1fr));">${topCells.join('')}</div>
-            <div class="grid" style="grid-template-columns: repeat(${totalWeeks}, minmax(0, 1fr));">${weekRow}</div>
-          </div>
-        `;
-        gridColumnsHTML = `
-          <div class="absolute inset-0 grid pointer-events-none" style="grid-template-columns: repeat(${totalWeeks}, minmax(0, 1fr));">
-            ${Array.from({ length: totalWeeks }, (_, i) => `<div class="border-r ${i % 52 === 51 ? 'border-slate-400/80' : i % 4 === 0 ? 'border-slate-300/80' : 'border-slate-200/60'} last:border-r-0 h-full"></div>`).join('')}
-          </div>
-        `;
+        headerHTML = `<div><div class="grid border-b border-slate-200" style="grid-template-columns: repeat(${totalWeeks}, minmax(0, 1fr));">${topCells.join('')}</div><div class="grid" style="grid-template-columns: repeat(${totalWeeks}, minmax(0, 1fr));">${weekRow}</div></div>`;
+        gridColumnsHTML = `<div class="absolute inset-0 grid pointer-events-none" style="grid-template-columns: repeat(${totalWeeks}, minmax(0, 1fr));">${Array.from({ length: totalWeeks }, (_, i) => `<div class="border-r ${i % 52 === 51 ? 'border-slate-400/80' : i % 4 === 0 ? 'border-slate-300/80' : 'border-slate-200/60'} last:border-r-0 h-full"></div>`).join('')}</div>`;
       }
 
-      // Build stage rows (with optional indented sub-stage rows)
       const rowsHTML = project.stages
         .map((stage) => {
           const startIdx = dayIndexTimeline(stage.startDate);
@@ -1545,46 +1540,77 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
           const widthPct = Math.max(1.2, ((endIdx - startIdx + 1) / totalDays) * 100);
           const fill = stage.color || '#007A33';
           const textColor = getContrastTextColor(fill);
+          const stageBudgetLabel = formatStageBudgetSummary(stage, project);
           const subs = Array.isArray(stage.subStages) ? stage.subStages : [];
           const hasSubs = subs.length > 0;
-          const stageExpanded = stage.expanded !== false;
-          const stageBudgetText = formatStageBudgetSummary(stage, project);
+          const isExpanded = stage.expanded !== false;
 
-          const parentRowHTML = `
+          const subRowsHTML = hasSubs && isExpanded
+            ? subs
+                .map((sub) => {
+                  const sStart = dayIndexTimeline(sub.startDate);
+                  const sEnd = Math.max(sStart, dayIndexTimeline(sub.endDate));
+                  const sLeft = (sStart / totalDays) * 100;
+                  const sWidth = Math.max(1.2, ((sEnd - sStart + 1) / totalDays) * 100);
+                  const sFill = sub.color || '#0D9488';
+                  const sText = getContrastTextColor(sFill);
+                  const sCur = (sub.currency || stage.currency || project.currency || state.currency || 'USD').toUpperCase();
+                  return `
+                    <div class="flex items-stretch border-b border-slate-100 last:border-b-0 bg-slate-50/60 hover:bg-slate-100/70 transition">
+                      <div class="sticky left-0 z-20 w-60 sm:w-72 shrink-0 bg-slate-50 border-r border-slate-200 pl-8 pr-3.5 py-2 flex flex-col justify-center">
+                        <div class="flex items-center gap-2 min-w-0">
+                          <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${escapeHTML(sFill)};"></span>
+                          <span class="text-[11px] font-semibold text-slate-800 truncate">${escapeHTML(sub.name)}</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 mt-0.5 text-[10px] text-slate-500">
+                          <span class="truncate">${escapeHTML(sub.owner || 'Unassigned')}</span>
+                          <span class="font-semibold text-slate-700 shrink-0">${formatCurrency(sub.budget, sCur)}</span>
+                        </div>
+                        <div class="text-[9px] text-slate-400 mt-0.5">${formatShortDate(sub.startDate)} – ${formatShortDate(sub.endDate)}</div>
+                      </div>
+                      <div class="relative flex-1 py-1.5 flex items-center overflow-hidden">
+                        ${gridColumnsHTML}
+                        <button
+                          type="button"
+                          onclick="openStageDetail('${escapeHTML(project.id)}', '${escapeHTML(sub.id)}', '${escapeHTML(stage.id)}')"
+                          class="gantt-bar relative z-10 h-7 rounded-lg px-2.5 flex items-center justify-between gap-2 text-[11px] font-semibold shadow-2xs cursor-pointer overflow-hidden text-left"
+                          style="margin-left: ${sLeft.toFixed(3)}%; width: ${Math.min(100 - sLeft, sWidth).toFixed(3)}%; background-color: ${escapeHTML(sFill)}; color: ${sText};"
+                        >
+                          <span class="truncate">${escapeHTML(sub.name)}</span>
+                          <span class="hidden md:inline text-[10px] opacity-90 shrink-0">${formatCurrency(sub.budget, sCur)}</span>
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                })
+                .join('')
+            : '';
+
+          return `
             <div class="flex items-stretch border-b border-slate-100 last:border-b-0 bg-white hover:bg-slate-50/70 transition">
-              <!-- Sticky Stage Label Column -->
-              <div class="sticky left-0 z-20 w-60 sm:w-72 shrink-0 bg-white border-r border-slate-200 px-3.5 py-3 flex flex-col justify-center">
+              <div class="sticky left-0 z-20 w-60 sm:w-72 shrink-0 bg-white border-r border-slate-200 px-3 py-2.5 flex flex-col justify-center">
                 <div class="flex items-center justify-between gap-1.5 min-w-0">
                   <div class="flex items-center gap-1.5 min-w-0">
-                    ${
-                      hasSubs
-                        ? `<button type="button" onclick="toggleStageExpand('${escapeHTML(project.id)}', '${escapeHTML(stage.id)}')" class="w-4 h-4 rounded flex items-center justify-center text-slate-500 hover:bg-slate-200/70 transition shrink-0 cursor-pointer ${stageExpanded ? 'rotate-90' : ''}" title="Toggle sub-stages">
-                            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
-                          </button>`
-                        : `<span class="w-4 shrink-0 inline-block"></span>`
-                    }
-                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${escapeHTML(fill)};"></span>
+                    ${hasSubs
+                      ? `<button type="button" onclick="toggleStageExpand('${escapeHTML(project.id)}', '${escapeHTML(stage.id)}')" class="p-0.5 rounded hover:bg-slate-200 text-slate-500 cursor-pointer transition ${isExpanded ? 'rotate-90' : ''}" title="Toggle sub-stages">
+                          <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+                        </button>`
+                      : `<span class="w-2.5 h-2.5 rounded-full shrink-0 ml-1" style="background-color: ${escapeHTML(fill)};"></span>`}
                     <span class="text-xs font-bold text-slate-900 truncate">${escapeHTML(stage.name)}</span>
                   </div>
                   <button
                     type="button"
                     onclick="openStageFormModal('${escapeHTML(project.id)}', null, '${escapeHTML(stage.id)}')"
-                    title="Add sub-stage to ${escapeHTML(stage.name)}"
-                    class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold text-srpGreen-dark bg-srpGreen-soft border border-srpGreen-border hover:bg-srpGreen hover:text-white transition cursor-pointer"
-                  >
-                    + Sub
-                  </button>
+                    class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-srpGold-soft text-slate-900 border border-srpGold-border hover:bg-srpGold/30 shrink-0 cursor-pointer"
+                    title="Add sub-stage"
+                  >+ Sub</button>
                 </div>
-                <div class="flex items-center justify-between gap-2 mt-1 pl-5 text-[11px] text-slate-500">
+                <div class="flex items-center justify-between gap-2 mt-1 text-[11px] text-slate-500">
                   <span class="truncate">${escapeHTML(stage.owner || 'Unassigned')}</span>
-                  <span class="font-semibold text-slate-700 shrink-0" title="${hasSubs ? 'Sum of sub-stages' : 'Stage budget'}">${escapeHTML(stageBudgetText)}</span>
+                  <span class="font-semibold text-slate-700 shrink-0">${escapeHTML(stageBudgetLabel)}</span>
                 </div>
-                <div class="mt-0.5 pl-5 text-[10px] font-medium text-slate-400 truncate">
-                  ${escapeHTML(formatShortDate(stage.startDate))} &ndash; ${escapeHTML(formatShortDate(stage.endDate))}
-                </div>
+                <div class="text-[10px] text-slate-400 mt-0.5">${formatShortDate(stage.startDate)} – ${formatShortDate(stage.endDate)}</div>
               </div>
-
-              <!-- Timeline Bar Area -->
               <div class="relative flex-1 py-2.5 flex items-center overflow-hidden">
                 ${gridColumnsHTML}
                 <button
@@ -1595,79 +1621,26 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
                   style="margin-left: ${leftPct.toFixed(3)}%; width: ${Math.min(100 - leftPct, widthPct).toFixed(3)}%; background-color: ${escapeHTML(fill)}; color: ${textColor};"
                 >
                   <span class="truncate">${escapeHTML(stage.name)}</span>
-                  <span class="hidden md:inline text-[10px] opacity-90 shrink-0">${escapeHTML(stageBudgetText)}</span>
+                  <span class="hidden md:inline text-[10px] opacity-90 shrink-0">${escapeHTML(stageBudgetLabel)}</span>
                 </button>
               </div>
             </div>
+            ${subRowsHTML}
           `;
-
-          const subRowsHTML =
-            hasSubs && stageExpanded
-              ? subs
-                  .map((sub) => {
-                    const sIdx = dayIndexTimeline(sub.startDate);
-                    const eIdx = Math.max(sIdx, dayIndexTimeline(sub.endDate));
-                    const sLeft = (sIdx / totalDays) * 100;
-                    const sWidth = Math.max(1.2, ((eIdx - sIdx + 1) / totalDays) * 100);
-                    const sFill = sub.color || '#0D9488';
-                    const sText = getContrastTextColor(sFill);
-                    const sCur = getStageCurrency(sub, project);
-
-                    return `
-                      <div class="flex items-stretch border-b border-slate-100 last:border-b-0 bg-slate-50/70 hover:bg-slate-100/70 transition">
-                        <div class="sticky left-0 z-20 w-60 sm:w-72 shrink-0 bg-slate-50 border-r border-slate-200 pl-8 pr-3.5 py-2.5 flex flex-col justify-center">
-                          <div class="flex items-center gap-2 min-w-0">
-                            <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${escapeHTML(sFill)};"></span>
-                            <span class="text-[11px] font-semibold text-slate-800 truncate">${escapeHTML(sub.name)}</span>
-                          </div>
-                          <div class="flex items-center justify-between gap-2 mt-0.5 pl-4 text-[10px] text-slate-500">
-                            <span class="truncate">${escapeHTML(sub.owner || 'Unassigned')}</span>
-                            <span class="font-semibold text-slate-700 shrink-0">${formatCurrency(sub.budget, sCur)}</span>
-                          </div>
-                          <div class="mt-0.5 pl-4 text-[10px] text-slate-400 truncate">
-                            ${escapeHTML(formatShortDate(sub.startDate))} &ndash; ${escapeHTML(formatShortDate(sub.endDate))}
-                          </div>
-                        </div>
-
-                        <div class="relative flex-1 py-2 flex items-center overflow-hidden">
-                          ${gridColumnsHTML}
-                          <button
-                            type="button"
-                            onclick="openStageDetail('${escapeHTML(project.id)}', '${escapeHTML(sub.id)}', '${escapeHTML(stage.id)}')"
-                            title="Click to inspect, edit, or recolor ${escapeHTML(sub.name)}"
-                            class="gantt-bar relative z-10 h-7 rounded-lg px-2.5 flex items-center justify-between gap-2 text-[11px] font-semibold shadow-2xs cursor-pointer overflow-hidden text-left"
-                            style="margin-left: ${sLeft.toFixed(3)}%; width: ${Math.min(100 - sLeft, sWidth).toFixed(3)}%; background-color: ${escapeHTML(sFill)}; color: ${sText};"
-                          >
-                            <span class="truncate">${escapeHTML(sub.name)}</span>
-                            <span class="hidden md:inline text-[10px] opacity-90 shrink-0">${formatCurrency(sub.budget, sCur)}</span>
-                          </button>
-                        </div>
-                      </div>
-                    `;
-                  })
-                  .join('')
-              : '';
-
-          return parentRowHTML + subRowsHTML;
         })
         .join('');
 
       return `
-        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs">
-          <div class="gantt-scroll overflow-x-auto overflow-y-auto max-h-[75vh] rounded-xl">
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
+          <div class="gantt-scroll overflow-x-auto max-h-[75vh] overflow-y-auto">
             <div style="min-width: ${timelineMinWidth}px;">
-              <!-- Sticky Header Row -->
-              <div class="sticky top-0 z-30 flex border-b border-slate-200 bg-slate-50 shadow-xs">
-                <div class="sticky top-0 left-0 z-40 w-60 sm:w-72 shrink-0 bg-slate-100 border-r border-slate-200 px-3.5 py-2.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-600 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">
+              <div class="flex sticky top-0 z-30 border-b border-slate-200 bg-slate-50">
+                <div class="sticky top-0 left-0 z-40 w-60 sm:w-72 shrink-0 bg-slate-100 border-r border-slate-200 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] px-3.5 py-2.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-600">
                   <span>Stage / Owner</span>
                   <span>Budget</span>
                 </div>
-                <div class="flex-1 bg-slate-50">
-                  ${headerHTML}
-                </div>
+                <div class="flex-1 bg-slate-50">${headerHTML}</div>
               </div>
-
-              <!-- Rows -->
               <div>${rowsHTML}</div>
             </div>
           </div>
@@ -1675,9 +1648,6 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
       `;
     }
 
-    // -----------------------------------------------------------------------
-    // Hidden-by-Default Stage Detail Drawer / Modal
-    // -----------------------------------------------------------------------
     function openStageDetail(projectId, stageId, parentStageId = null) {
       const project = state.projects.find((p) => p.id === projectId);
       const parentStage = parentStageId ? project?.stages.find((s) => s.id === parentStageId) : null;
@@ -1687,50 +1657,34 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
       if (!project || !stage) return;
 
       state.activeStageRef = { projectId, stageId, parentStageId };
-
       const fill = stage.color || '#007A33';
       const banner = document.getElementById('detailColorBanner');
       banner.style.backgroundColor = fill;
       banner.style.color = getContrastTextColor(fill);
 
-      document.getElementById('detailProjectLabel').textContent = parentStage
-        ? `${project.code || project.name} › ${parentStage.name}`
-        : (project.code || project.name);
+      document.getElementById('detailProjectLabel').textContent = parentStage ? `${project.code || project.name} › ${parentStage.name}` : (project.code || project.name);
       document.getElementById('detailStageName').textContent = stage.name;
       document.getElementById('detailPeriodText').textContent = `${formatShortDate(stage.startDate)} – ${formatShortDate(stage.endDate)}`;
       document.getElementById('detailOwner').textContent = stage.owner || 'Unassigned';
       document.getElementById('detailBudget').textContent = parentStage
-        ? formatCurrency(stage.budget, getStageCurrency(stage, project))
+        ? formatCurrency(stage.budget, (stage.currency || parentStage.currency || project.currency || 'USD').toUpperCase())
         : formatStageBudgetSummary(stage, project);
       document.getElementById('detailDuration').textContent = `${getDurationDays(stage.startDate, stage.endDate)} days`;
       document.getElementById('detailWeeks').textContent = getWeekRangeLabel(stage.startDate, stage.endDate);
       document.getElementById('detailNotes').textContent = stage.notes || 'No notes recorded.';
       document.getElementById('detailCustomColor').value = fill;
 
-      const swatchesEl = document.getElementById('detailSwatches');
-      swatchesEl.innerHTML = COLOR_SWATCHES.map(
-        (sw) => `
-          <button
-            type="button"
-            onclick="updateStageColorLive('${sw.hex}')"
-            title="${sw.name}"
-            class="w-8 h-8 rounded-lg border-2 transition cursor-pointer ${fill.toLowerCase() === sw.hex.toLowerCase() ? 'border-slate-900 scale-110' : 'border-white shadow-xs'}"
-            style="background-color: ${sw.hex};"
-          ></button>
-        `
+      document.getElementById('detailSwatches').innerHTML = COLOR_SWATCHES.map(
+        (sw) => `<button type="button" onclick="updateStageColorLive('${sw.hex}')" title="${sw.name}" class="w-8 h-8 rounded-lg border-2 transition cursor-pointer ${fill.toLowerCase() === sw.hex.toLowerCase() ? 'border-slate-900 scale-110' : 'border-white shadow-xs'}" style="background-color: ${sw.hex};"></button>`
       ).join('');
 
       const addSubBtn = document.getElementById('detailAddSubBtn');
       if (addSubBtn) {
-        if (parentStageId) {
-          addSubBtn.classList.add('hidden');
-        } else {
-          addSubBtn.classList.remove('hidden');
-          addSubBtn.onclick = () => {
-            closeStageDetail();
-            openStageFormModal(projectId, null, stageId);
-          };
-        }
+        addSubBtn.classList.toggle('hidden', Boolean(parentStageId));
+        addSubBtn.onclick = () => {
+          closeStageDetail();
+          openStageFormModal(projectId, null, stageId);
+        };
       }
 
       document.getElementById('detailEditBtn').onclick = () => {
@@ -1740,17 +1694,16 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
       document.getElementById('detailDeleteBtn').onclick = () => {
         confirmAction(
           parentStageId ? 'Delete Sub-Stage' : 'Delete Stage',
-          parentStageId
-            ? `Remove sub-stage "${stage.name}" from ${parentStage.name}?`
-            : `Remove "${stage.name}" from ${project.name}?`,
+          `Remove "${stage.name}"?`,
           () => {
             if (parentStage) {
               parentStage.subStages = (parentStage.subStages || []).filter((sub) => sub.id !== stageId);
+              parentStage.updatedAt = new Date().toISOString();
             } else {
               project.stages = project.stages.filter((s) => s.id !== stageId);
             }
             project.updatedAt = new Date().toISOString();
-            persistState({ type: 'delete_stage', projectId, stageId });
+            persistState(parentStageId ? { type: 'upsert_stage', projectId } : { type: 'delete_stage', projectId, stageId });
             closeStageDetail();
             renderApp();
             showToast(parentStageId ? 'Sub-stage deleted.' : 'Stage deleted.');
@@ -1772,11 +1725,10 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
         ? (parentStage.subStages || []).find((sub) => sub.id === stageId)
         : project?.stages.find((s) => s.id === stageId);
       if (!stage) return;
-
       stage.color = hex;
       persistState();
       renderApp();
-      openStageDetail(project.id, stage.id, parentStageId);
+      openStageDetail(projectId, stageId, parentStageId);
     }
 
     function closeStageDetail() {
@@ -1786,9 +1738,6 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
       modal.classList.remove('flex');
     }
 
-    // -----------------------------------------------------------------------
-    // Add / Edit Stage / Sub-Stage Modal
-    // -----------------------------------------------------------------------
     function openStageFormModal(projectId, stageId = null, parentStageId = null) {
       const project = state.projects.find((p) => p.id === projectId);
       if (!project) return;
@@ -1797,20 +1746,17 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
       document.getElementById('stageFormProjectId').value = projectId;
       document.getElementById('stageFormStageId').value = stageId || '';
       document.getElementById('stageFormParentStageId').value = parentStageId || '';
-      document.getElementById('stageFormSubtitle').textContent = parentStage
-        ? `${project.name} › ${parentStage.name}`
-        : project.name;
-      const nameLbl = document.getElementById('stageFormNameLabel');
-      if (nameLbl) nameLbl.textContent = parentStageId ? 'Sub-Stage Name *' : 'Stage Name *';
+      document.getElementById('stageFormSubtitle').textContent = parentStage ? `${project.name} › ${parentStage.name}` : project.name;
+      document.getElementById('stageFormNameLabel').textContent = parentStage ? 'Sub-Stage Name *' : 'Stage Name *';
 
-      let selectedColor = '#007A33';
-      let stageCurrency = parentStage ? getStageCurrency(parentStage, project) : getProjectCurrency(project);
+      let selectedColor = parentStage ? '#0D9488' : '#007A33';
+      let stageCurrency = getProjectCurrency(project);
       if (stageId) {
         const stage = parentStage
           ? (parentStage.subStages || []).find((sub) => sub.id === stageId)
           : project.stages.find((s) => s.id === stageId);
         if (!stage) return;
-        document.getElementById('stageFormTitle').textContent = parentStageId ? 'Edit Sub-Stage' : 'Edit Stage';
+        document.getElementById('stageFormTitle').textContent = parentStage ? 'Edit Sub-Stage' : 'Edit Stage';
         document.getElementById('stageFormName').value = stage.name;
         document.getElementById('stageFormOwner').value = stage.owner || '';
         document.getElementById('stageFormBudget').value = stage.budget || '';
@@ -1818,47 +1764,30 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
         document.getElementById('stageFormEnd').value = stage.endDate || '2027-02-28';
         document.getElementById('stageFormNotes').value = stage.notes || '';
         selectedColor = stage.color || '#007A33';
-        stageCurrency = getStageCurrency(stage, project);
+        stageCurrency = getStageCurrency(stage, parentStage || project);
       } else {
-        document.getElementById('stageFormTitle').textContent = parentStageId ? 'Add Sub-Stage' : 'Add Stage';
+        document.getElementById('stageFormTitle').textContent = parentStage ? 'Add Sub-Stage' : 'Add Stage';
         document.getElementById('stageForm').reset();
         document.getElementById('stageFormProjectId').value = projectId;
         document.getElementById('stageFormParentStageId').value = parentStageId || '';
         document.getElementById('stageFormStart').value = parentStage?.startDate || '2027-01-04';
         document.getElementById('stageFormEnd').value = parentStage?.endDate || '2027-03-26';
         document.getElementById('stageFormBudget').value = '';
-        const count = parentStage ? (parentStage.subStages || []).length : project.stages.length;
-        selectedColor = COLOR_SWATCHES[(count + (parentStage ? 2 : 0)) % COLOR_SWATCHES.length].hex;
+        selectedColor = COLOR_SWATCHES[(project.stages.length + (parentStage ? 1 : 0)) % COLOR_SWATCHES.length].hex;
       }
 
       applyCurrencyToControls('stageCurrencySelect', 'stageCustomCurrencyInput', stageCurrency);
       const lbl = document.getElementById('stageFormCurrencyLabel');
       if (lbl) lbl.textContent = stageCurrency;
 
-      renderStageFormSwatches(selectedColor);
+      const el = document.getElementById('stageFormSwatches');
+      el.innerHTML = `${COLOR_SWATCHES.map(
+        (sw) => `<button type="button" onclick="selectStageFormSwatch('${sw.hex}')" title="${sw.name}" class="stage-swatch w-7 h-7 rounded-lg border-2 cursor-pointer transition ${selectedColor.toLowerCase() === sw.hex.toLowerCase() ? 'border-slate-900 scale-110' : 'border-white shadow-xs'}" data-hex="${sw.hex}" style="background-color: ${sw.hex};"></button>`
+      ).join('')}<input type="color" id="stageFormCustomColor" value="${selectedColor}" class="w-8 h-7 rounded cursor-pointer border border-slate-300 ml-1" />`;
 
       const modal = document.getElementById('stageFormModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
-    }
-
-    function renderStageFormSwatches(activeHex) {
-      const el = document.getElementById('stageFormSwatches');
-      el.innerHTML = `
-        ${COLOR_SWATCHES.map(
-          (sw) => `
-          <button
-            type="button"
-            onclick="selectStageFormSwatch('${sw.hex}')"
-            title="${sw.name}"
-            class="stage-swatch w-7 h-7 rounded-lg border-2 cursor-pointer transition ${activeHex.toLowerCase() === sw.hex.toLowerCase() ? 'border-slate-900 scale-110' : 'border-white shadow-xs'}"
-            data-hex="${sw.hex}"
-            style="background-color: ${sw.hex};"
-          ></button>
-        `
-        ).join('')}
-        <input type="color" id="stageFormCustomColor" value="${activeHex}" class="w-8 h-7 rounded cursor-pointer border border-slate-300 ml-1" />
-      `;
     }
 
     function selectStageFormSwatch(hex) {
@@ -1894,225 +1823,70 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
       if (endDate < startDate) endDate = startDate;
       const color = document.getElementById('stageFormCustomColor')?.value || '#007A33';
       const notes = document.getElementById('stageFormNotes').value.trim();
+      const nowIso = new Date().toISOString();
 
       if (parentStage) {
         if (!Array.isArray(parentStage.subStages)) parentStage.subStages = [];
         if (stageId) {
           const sub = parentStage.subStages.find((s) => s.id === stageId);
           if (!sub) return;
-          Object.assign(sub, { name, owner, budget, currency, startDate, endDate, color, notes, updatedAt: new Date().toISOString() });
+          Object.assign(sub, { name, owner, budget, currency, startDate, endDate, color, notes, updatedAt: nowIso });
           showToast('Sub-stage updated.');
         } else {
-          parentStage.subStages.push({
-            id: `sub-${Date.now()}`,
-            name,
-            owner,
-            budget,
-            currency,
-            startDate,
-            endDate,
-            color,
-            notes,
-            updatedAt: new Date().toISOString(),
-          });
+          parentStage.subStages.push({ id: `sub-${Date.now()}`, name, owner, budget, currency, startDate, endDate, color, notes, updatedAt: nowIso });
           showToast('Sub-stage added.');
         }
         parentStage.expanded = true;
-        project.updatedAt = new Date().toISOString();
-      } else if (stageId) {
-        const stage = project.stages.find((s) => s.id === stageId);
-        if (!stage) return;
-        Object.assign(stage, { name, owner, budget, currency, startDate, endDate, color, notes, updatedAt: new Date().toISOString() });
-        project.updatedAt = new Date().toISOString();
-        showToast('Stage updated.');
+        parentStage.updatedAt = nowIso;
       } else {
-        project.stages.push({
-          id: `st-${Date.now()}`,
-          name,
-          owner,
-          budget,
-          currency,
-          startDate,
-          endDate,
-          color,
-          notes,
-          expanded: true,
-          subStages: [],
-          updatedAt: new Date().toISOString(),
-        });
-        project.updatedAt = new Date().toISOString();
-        showToast('Stage added to 2027 Gantt.');
+        if (stageId) {
+          const stage = project.stages.find((s) => s.id === stageId);
+          if (!stage) return;
+          Object.assign(stage, { name, owner, budget, currency, startDate, endDate, color, notes, updatedAt: nowIso });
+          showToast('Stage updated.');
+        } else {
+          project.stages.push({ id: `st-${Date.now()}`, name, owner, budget, currency, startDate, endDate, color, notes, expanded: true, subStages: [], updatedAt: nowIso });
+          showToast('Stage added to Gantt.');
+        }
       }
 
       project.expanded = true;
+      project.updatedAt = nowIso;
       persistState({ type: 'upsert_stage', projectId });
       closeStageFormModal();
       renderApp();
     }
 
-    // -----------------------------------------------------------------------
-    // Confirm Modal
-    // -----------------------------------------------------------------------
-    function confirmAction(title, message, onConfirm) {
-      document.getElementById('confirmTitle').textContent = title;
-      document.getElementById('confirmMessage').textContent = message;
-      state.confirmCallback = onConfirm;
-      document.getElementById('confirmActionBtn').onclick = () => {
-        const cb = state.confirmCallback;
-        closeConfirmModal();
-        if (cb) cb();
-      };
-      const modal = document.getElementById('confirmModal');
+    function openSupabaseModal() {
+      const cfg = state.sync.config;
+      document.getElementById('sbUrl').value = cfg.url || '';
+      document.getElementById('sbKey').value = cfg.anonKey || '';
+      document.getElementById('sbSchema').value = cfg.schema || 'public';
+      document.getElementById('sbMode').value = cfg.mode || 'relational';
+      document.getElementById('sbWorkspace').value = cfg.workspace || 'srp-sa-2027';
+      document.getElementById('sbRealtime').checked = cfg.realtime !== false;
+      document.getElementById('sbRlsFriendly').checked = cfg.rlsFriendly !== false;
+      const modal = document.getElementById('supabaseModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
 
-    function closeConfirmModal() {
-      state.confirmCallback = null;
-      const modal = document.getElementById('confirmModal');
+    function closeSupabaseModal() {
+      const modal = document.getElementById('supabaseModal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
     }
 
-    // -----------------------------------------------------------------------
-    // JSON Export / Import / Reset Demo
-    // -----------------------------------------------------------------------
-    function exportJSON() {
-      const payload = JSON.stringify(
-        {
-          exportedAt: new Date().toISOString(),
-          currency: state.currency,
-          endYear: state.endYear,
-          projects: state.projects,
-        },
-        null,
-        2
-      );
-      const blob = new Blob([payload], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `srp-sa-projects-${START_YEAR}-${state.endYear}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Exported projects JSON.');
+    function openSqlModal() {
+      const modal = document.getElementById('sqlModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
     }
 
-    function importJSON(event) {
-      const file = event.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result);
-          const list = Array.isArray(parsed) ? parsed : parsed.projects;
-          if (!Array.isArray(list)) throw new Error('Invalid structure');
-          state.projects = list;
-          persistState();
-          renderApp();
-          showToast('Imported projects JSON.');
-        } catch {
-          showToast('Invalid JSON file.', 'error');
-        }
-      };
-      reader.readAsText(file);
-      event.target.value = '';
-    }
-
-    function resetDemoData() {
-      const syncEnabled = hasSupabaseConfig();
-      confirmAction(
-        'Reset Demo Data',
-        syncEnabled
-          ? 'Restore the default SRP S&A 2027 sample projects and push them to Supabase (or keep local-only)?'
-          : 'Restore the default SRP S&A 2027 sample projects and discard local edits?',
-        () => {
-          state.projects = normalizeProjects(structuredClone(DEMO_PROJECTS));
-          if (syncEnabled) {
-            persistState({ type: 'reset_demo' });
-            showToast('Demo data restored & queued for Supabase sync.', 'warn');
-          } else {
-            persistLocalOnly();
-            showToast('Demo data restored locally.', 'warn');
-          }
-          renderApp();
-        }
-      );
-    }
-
-    // Escape key closes open modals/drawers
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        closeStageDetail();
-        closeStageFormModal();
-        closeProjectModal();
-        closeConfirmModal();
-        closeSupabaseModal();
-        closeSqlModal();
-      }
-    });
-
-    window.addEventListener('online', () => {
-      if (hasSupabaseConfig()) {
-        connectRealtime();
-        flushSyncQueue();
-      }
-    });
-
-    window.addEventListener('offline', () => {
-      if (hasSupabaseConfig()) {
-        setSyncStatus('queued', `Offline/Queued (${state.sync.queue.length})`);
-      }
-    });
-
-    function showToast(message, type = 'success') {
-      const container = document.getElementById('toastContainer');
-      if (!container) return;
-      const styles = {
-        success: 'bg-srpGreen text-white border-srpGreen-dark',
-        warn: 'bg-srpGold-soft text-slate-900 border-srpGold-border',
-        error: 'bg-red-600 text-white border-red-700',
-      };
-      const el = document.createElement('div');
-      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-lg text-xs font-semibold transition-all duration-200 ${styles[type] || styles.success}`;
-      el.textContent = message;
-      container.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(6px)';
-        setTimeout(() => el.remove(), 220);
-      }, 3200);
-    }
-
-    function persistLocalOnly() {
-      try {
-        localStorage.setItem(
-          STORAGE_KEY,
-          JSON.stringify({
-            scale: state.scale,
-            currency: state.currency,
-            endYear: state.endYear,
-            projects: state.projects,
-          })
-        );
-      } catch (err) {
-        showToast('Unable to save changes to localStorage.', 'error');
-      }
-    }
-
-    function persistState(syncOp = null) {
-      persistLocalOnly();
-      if (!hasSupabaseConfig()) {
-        setSyncStatus('disconnected', 'Local-only');
-        return;
-      }
-      if (!navigator.onLine) {
-        if (syncOp) enqueueSyncOp(syncOp);
-        setSyncStatus('queued', `Offline/Queued (${state.sync.queue.length})`);
-        return;
-      }
-      if (syncOp) enqueueSyncOp(syncOp);
-      flushSyncQueue();
+    function closeSqlModal() {
+      const modal = document.getElementById('sqlModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
     }
 
     function mergeProjectsByUpdatedAt(localList, remoteList) {
@@ -2202,10 +1976,10 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
             budget: Number(s.budget) || 0,
             start_date: s.startDate || '2027-01-01',
             end_date: s.endDate || '2027-03-31',
-            color: s.color || '#007A3D',
+            color: s.color || '#007A33',
             notes: s.notes || '',
-            sort_order: idx,
             sub_stages: Array.isArray(s.subStages) ? s.subStages : [],
+            sort_order: idx,
             deleted: false,
             updated_at: s.updatedAt || new Date().toISOString(),
           });
@@ -2257,10 +2031,10 @@ alter publication supabase_realtime add table public.srp_project_center_state;`;
           budget: Number(r.budget) || 0,
           startDate: r.start_date,
           endDate: r.end_date,
-          color: r.color || '#007A3D',
+          color: r.color || '#007A33',
           notes: r.notes || '',
-          sortOrder: r.sort_order ?? 0,
           subStages: Array.isArray(r.sub_stages) ? r.sub_stages : [],
+          sortOrder: r.sort_order ?? 0,
           updatedAt: r.updated_at,
         });
         stagesByProject.set(r.project_id, list);
