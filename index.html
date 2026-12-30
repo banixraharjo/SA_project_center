@@ -161,6 +161,14 @@
               title="Export projects as JSON"
               class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
             >
+          <!-- JSON Export / Import -->
+          <div class="inline-flex items-center rounded-xl bg-white border border-slate-200 divide-x divide-slate-200 overflow-hidden">
+            <button
+              type="button"
+              onclick="exportJSON()"
+              title="Export projects as JSON"
+              class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+            >
               Export
             </button>
             <button
@@ -170,14 +178,6 @@
               class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
             >
               Import
-            </button>
-            <button
-              type="button"
-              onclick="resetDemoData()"
-              title="Reset to SRP demo data"
-              class="px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-srpGold-soft transition cursor-pointer"
-            >
-              Reset
             </button>
           </div>
           <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" onchange="importJSON(event)" />
@@ -1334,27 +1334,69 @@
       renderApp();
     }
 
-    function toggleProjectExpand(projectId) {
-      const proj = state.projects.find((p) => p.id === projectId);
-      if (!proj) return;
-      proj.expanded = !proj.expanded;
-      persistState();
-      renderApp();
+    function exportJSON() {
+      const payload = JSON.stringify(
+        {
+          exportedAt: new Date().toISOString(),
+          currency: state.currency,
+          endYear: state.endYear,
+          projects: state.projects,
+        },
+        null,
+        2
+      );
+      const blob = new Blob([payload], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `srp-sa-projects-${START_YEAR}-${state.endYear}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported projects JSON.');
     }
 
-    function toggleStageExpand(projectId, stageId) {
-      const proj = state.projects.find((p) => p.id === projectId);
-      const stage = proj?.stages.find((s) => s.id === stageId);
-      if (!stage) return;
-      stage.expanded = stage.expanded === false ? true : false;
-      persistState();
-      renderApp();
+    function importJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const list = Array.isArray(parsed) ? parsed : parsed.projects;
+          if (!Array.isArray(list)) throw new Error('Invalid structure');
+          state.projects = normalizeProjects(list);
+          if (parsed.currency) state.currency = String(parsed.currency).toUpperCase();
+          if (parsed.endYear) state.endYear = Math.max(START_YEAR, Number(parsed.endYear) || START_YEAR);
+          persistState({ type: 'import_json' });
+          renderApp();
+          showToast('Imported projects JSON.');
+        } catch {
+          showToast('Invalid JSON file.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
     }
 
-    function setAllExpanded(expanded) {
-      state.projects.forEach((p) => (p.expanded = expanded));
-      persistState();
-      renderApp();
+    function resetDemoData() {
+      const syncEnabled = hasSupabaseConfig();
+      confirmAction(
+        'Reset Demo Data',
+        syncEnabled
+          ? 'Restore the default SRP S&A 2027 sample projects and push them to Supabase?'
+          : 'Restore the default SRP S&A 2027 sample projects and discard local edits?',
+        () => {
+          state.projects = normalizeProjects(structuredClone(DEMO_PROJECTS));
+          if (syncEnabled) {
+            persistState({ type: 'reset_demo' });
+            showToast('Demo data restored & queued for Supabase sync.', 'warn');
+          } else {
+            persistLocalOnly();
+            showToast('Demo data restored locally.', 'warn');
+          }
+          renderApp();
+        }
+      );
     }
 
     function getFilteredProjects() {
