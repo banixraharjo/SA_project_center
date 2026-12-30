@@ -66,6 +66,16 @@
       box-shadow: 0 6px 14px -3px rgba(15, 23, 42, 0.22);
       filter: brightness(1.04);
     }
+    .gantt-bar.is-dragging {
+      transition: none !important;
+      transform: none !important;
+      box-shadow: 0 10px 24px -4px rgba(15, 23, 42, 0.32);
+      filter: brightness(1.06);
+      z-index: 30;
+    }
+    .gantt-resize-handle {
+      touch-action: none;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
@@ -1186,6 +1196,120 @@
       return Math.max(0, Math.min(totalDays - 1, diff));
     }
 
+    function dateStrFromDayIndex(dayIdx) {
+      const { totalDays } = getTimelineBounds();
+      const clamped = Math.max(0, Math.min(totalDays - 1, Math.round(dayIdx)));
+      const dt = new Date(YEAR_START.getTime() + clamped * 86400000);
+      const y = dt.getUTCFullYear();
+      const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+      const d = String(dt.getUTCDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    let ganttDragSuppressClick = false;
+
+    function startGanttDrag(event, mode, projectId, stageId, parentStageId = null) {
+      // Only handle primary mouse button or touch/pen
+      if (event.button !== undefined && event.button !== 0) return;
+      event.stopPropagation();
+
+      const project = state.projects.find((p) => p.id === projectId);
+      const parentStage = parentStageId ? project?.stages.find((s) => s.id === parentStageId) : null;
+      const target = parentStage
+        ? (parentStage.subStages || []).find((sub) => sub.id === stageId)
+        : project?.stages.find((s) => s.id === stageId);
+      if (!project || !target) return;
+
+      const barEl = event.currentTarget.closest('.gantt-bar');
+      const trackEl = barEl?.parentElement;
+      if (!barEl || !trackEl) return;
+
+      const trackWidth = trackEl.getBoundingClientRect().width;
+      if (trackWidth <= 0) return;
+
+      const { totalDays } = getTimelineBounds();
+      const origStartIdx = dayIndexTimeline(target.startDate);
+      const origEndIdx = Math.max(origStartIdx, dayIndexTimeline(target.endDate));
+      const span = origEndIdx - origStartIdx;
+      const startX = event.clientX;
+
+      let newStartIdx = origStartIdx;
+      let newEndIdx = origEndIdx;
+      let moved = false;
+
+      // Floating live date tooltip
+      const tip = document.createElement('div');
+      tip.className = 'fixed z-50 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-bold shadow-lg pointer-events-none whitespace-nowrap';
+      tip.textContent = `${formatShortDate(target.startDate)} – ${formatShortDate(target.endDate)}`;
+      document.body.appendChild(tip);
+
+      const positionTip = (cx, cy) => {
+        tip.style.left = `${Math.min(window.innerWidth - 180, Math.max(8, cx + 12))}px`;
+        tip.style.top = `${Math.max(8, cy - 30)}px`;
+      };
+      positionTip(event.clientX, event.clientY);
+
+      barEl.classList.add('is-dragging');
+      document.body.style.userSelect = 'none';
+      document.body.style.cursor = mode === 'move' ? 'grabbing' : 'ew-resize';
+
+      const onMove = (ev) => {
+        const dx = ev.clientX - startX;
+        if (Math.abs(dx) > 3) moved = true;
+        const deltaDays = Math.round((dx / trackWidth) * totalDays);
+
+        if (mode === 'move') {
+          let nextStart = origStartIdx + deltaDays;
+          nextStart = Math.max(0, Math.min(totalDays - 1 - span, nextStart));
+          newStartIdx = nextStart;
+          newEndIdx = nextStart + span;
+        } else if (mode === 'resize-left') {
+          newStartIdx = Math.max(0, Math.min(origEndIdx, origStartIdx + deltaDays));
+          newEndIdx = origEndIdx;
+        } else if (mode === 'resize-right') {
+          newStartIdx = origStartIdx;
+          newEndIdx = Math.max(origStartIdx, Math.min(totalDays - 1, origEndIdx + deltaDays));
+        }
+
+        const leftPct = (newStartIdx / totalDays) * 100;
+        const widthPct = Math.max(1.2, ((newEndIdx - newStartIdx + 1) / totalDays) * 100);
+        barEl.style.marginLeft = `${leftPct.toFixed(3)}%`;
+        barEl.style.width = `${Math.min(100 - leftPct, widthPct).toFixed(3)}%`;
+        tip.textContent = `${formatShortDate(dateStrFromDayIndex(newStartIdx))} – ${formatShortDate(dateStrFromDayIndex(newEndIdx))}`;
+        positionTip(ev.clientX, ev.clientY);
+      };
+
+      const onUp = () => {
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
+        document.removeEventListener('pointercancel', onUp);
+        barEl.classList.remove('is-dragging');
+        document.body.style.userSelect = '';
+        document.body.style.cursor = '';
+        tip.remove();
+
+        if (moved && (newStartIdx !== origStartIdx || newEndIdx !== origEndIdx)) {
+          ganttDragSuppressClick = true;
+          setTimeout(() => { ganttDragSuppressClick = false; }, 120);
+
+          const nowIso = new Date().toISOString();
+          target.startDate = dateStrFromDayIndex(newStartIdx);
+          target.endDate = dateStrFromDayIndex(newEndIdx);
+          target.updatedAt = nowIso;
+          if (parentStage) parentStage.updatedAt = nowIso;
+          project.updatedAt = nowIso;
+
+          persistState({ type: 'upsert_stage', projectId });
+          renderApp();
+          showToast(`Updated "${target.name}" to ${formatShortDate(target.startDate)} – ${formatShortDate(target.endDate)}.`);
+        }
+      };
+
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onUp);
+      document.addEventListener('pointercancel', onUp);
+    }
+
     function formatShortDate(dateStr) {
       if (!dateStr) return '—';
       const parts = String(dateStr).split('-').map(Number);
@@ -1651,12 +1775,16 @@
                         ${todayLineHTML}
                         <button
                           type="button"
-                          onclick="openStageDetail('${escapeHTML(project.id)}', '${escapeHTML(sub.id)}', '${escapeHTML(stage.id)}')"
-                          class="gantt-bar relative z-10 h-7 rounded-lg px-2.5 flex items-center justify-between gap-2 text-[11px] font-semibold shadow-2xs cursor-pointer overflow-hidden text-left"
+                          onpointerdown="startGanttDrag(event, 'move', '${escapeHTML(project.id)}', '${escapeHTML(sub.id)}', '${escapeHTML(stage.id)}')"
+                          onclick="if(!ganttDragSuppressClick) openStageDetail('${escapeHTML(project.id)}', '${escapeHTML(sub.id)}', '${escapeHTML(stage.id)}')"
+                          class="gantt-bar relative z-10 h-7 rounded-lg px-2.5 flex items-center justify-between gap-2 text-[11px] font-semibold shadow-2xs cursor-grab active:cursor-grabbing overflow-hidden text-left select-none"
                           style="margin-left: ${sLeft.toFixed(3)}%; width: ${Math.min(100 - sLeft, sWidth).toFixed(3)}%; background-color: ${escapeHTML(sFill)}; color: ${sText};"
+                          title="Drag bar to move, drag edges to resize, or click to inspect ${escapeHTML(sub.name)}"
                         >
-                          <span class="truncate">${escapeHTML(sub.name)}</span>
-                          <span class="hidden md:inline text-[10px] opacity-90 shrink-0">${formatCurrency(sub.budget, sCur)}</span>
+                          <span class="gantt-resize-handle absolute left-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-black/20" onpointerdown="startGanttDrag(event, 'resize-left', '${escapeHTML(project.id)}', '${escapeHTML(sub.id)}', '${escapeHTML(stage.id)}')" title="Drag to resize start date"></span>
+                          <span class="truncate pointer-events-none">${escapeHTML(sub.name)}</span>
+                          <span class="hidden md:inline text-[10px] opacity-90 shrink-0 pointer-events-none">${formatCurrency(sub.budget, sCur)}</span>
+                          <span class="gantt-resize-handle absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-black/20" onpointerdown="startGanttDrag(event, 'resize-right', '${escapeHTML(project.id)}', '${escapeHTML(sub.id)}', '${escapeHTML(stage.id)}')" title="Drag to resize end date"></span>
                         </button>
                       </div>
                     </div>
@@ -1695,13 +1823,16 @@
                 ${todayLineHTML}
                 <button
                   type="button"
-                  onclick="openStageDetail('${escapeHTML(project.id)}', '${escapeHTML(stage.id)}')"
-                  title="Click to inspect, edit, or recolor ${escapeHTML(stage.name)}"
-                  class="gantt-bar relative z-10 h-9 rounded-xl px-3 flex items-center justify-between gap-2 text-xs font-bold shadow-xs cursor-pointer overflow-hidden text-left"
+                  onpointerdown="startGanttDrag(event, 'move', '${escapeHTML(project.id)}', '${escapeHTML(stage.id)}')"
+                  onclick="if(!ganttDragSuppressClick) openStageDetail('${escapeHTML(project.id)}', '${escapeHTML(stage.id)}')"
+                  title="Drag bar to move, drag edges to resize, or click to inspect ${escapeHTML(stage.name)}"
+                  class="gantt-bar relative z-10 h-9 rounded-xl px-3 flex items-center justify-between gap-2 text-xs font-bold shadow-xs cursor-grab active:cursor-grabbing overflow-hidden text-left select-none"
                   style="margin-left: ${leftPct.toFixed(3)}%; width: ${Math.min(100 - leftPct, widthPct).toFixed(3)}%; background-color: ${escapeHTML(fill)}; color: ${textColor};"
                 >
-                  <span class="truncate">${escapeHTML(stage.name)}</span>
-                  <span class="hidden md:inline text-[10px] opacity-90 shrink-0">${escapeHTML(stageBudgetLabel)}</span>
+                  <span class="gantt-resize-handle absolute left-0 top-0 bottom-0 w-2.5 cursor-ew-resize hover:bg-black/20" onpointerdown="startGanttDrag(event, 'resize-left', '${escapeHTML(project.id)}', '${escapeHTML(stage.id)}')" title="Drag to resize start date"></span>
+                  <span class="truncate pointer-events-none">${escapeHTML(stage.name)}</span>
+                  <span class="hidden md:inline text-[10px] opacity-90 shrink-0 pointer-events-none">${escapeHTML(stageBudgetLabel)}</span>
+                  <span class="gantt-resize-handle absolute right-0 top-0 bottom-0 w-2.5 cursor-ew-resize hover:bg-black/20" onpointerdown="startGanttDrag(event, 'resize-right', '${escapeHTML(project.id)}', '${escapeHTML(stage.id)}')" title="Drag to resize end date"></span>
                 </button>
               </div>
             </div>
