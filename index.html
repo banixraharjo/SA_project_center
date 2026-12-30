@@ -1500,6 +1500,19 @@
       const timelineMinWidth = isWeeks ? totalYears * 1650 : Math.max(980, totalYears * 860);
       const years = Array.from({ length: totalYears }, (_, i) => startYear + i);
 
+      // Compute "Today" vertical indicator line if within timeline bounds
+      const now = new Date();
+      const todayUtc = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+      const todayDiff = Math.floor((todayUtc - YEAR_START) / 86400000);
+      const showTodayLine = todayDiff >= 0 && todayDiff < totalDays;
+      const todayLeftPct = showTodayLine ? ((todayDiff + 0.5) / totalDays) * 100 : 0;
+      const todayLineHTML = showTodayLine
+        ? `<div class="absolute top-0 bottom-0 w-[2px] bg-red-500 z-20 pointer-events-none" style="left: ${todayLeftPct.toFixed(3)}%;" title="Today: ${todayUtc.toISOString().slice(0, 10)}"></div>`
+        : '';
+      const todayHeaderLineHTML = showTodayLine
+        ? `<div class="absolute top-0 bottom-0 w-[2px] bg-red-500 z-30 pointer-events-none" style="left: ${todayLeftPct.toFixed(3)}%;"><span class="absolute -top-0.5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-red-500 text-white text-[9px] font-bold leading-none whitespace-nowrap shadow-xs">Today</span></div>`
+        : '';
+
       let headerHTML = '';
       let gridColumnsHTML = '';
 
@@ -1570,6 +1583,7 @@
                       </div>
                       <div class="relative flex-1 py-1.5 flex items-center overflow-hidden">
                         ${gridColumnsHTML}
+                        ${todayLineHTML}
                         <button
                           type="button"
                           onclick="openStageDetail('${escapeHTML(project.id)}', '${escapeHTML(sub.id)}', '${escapeHTML(stage.id)}')"
@@ -1613,6 +1627,7 @@
               </div>
               <div class="relative flex-1 py-2.5 flex items-center overflow-hidden">
                 ${gridColumnsHTML}
+                ${todayLineHTML}
                 <button
                   type="button"
                   onclick="openStageDetail('${escapeHTML(project.id)}', '${escapeHTML(stage.id)}')"
@@ -1639,7 +1654,7 @@
                   <span>Stage / Owner</span>
                   <span>Budget</span>
                 </div>
-                <div class="flex-1 bg-slate-50">${headerHTML}</div>
+                <div class="relative flex-1 bg-slate-50">${headerHTML}${todayHeaderLineHTML}</div>
               </div>
               <div>${rowsHTML}</div>
             </div>
