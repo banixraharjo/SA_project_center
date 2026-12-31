@@ -17,17 +17,17 @@
           },
           colors: {
             srpGreen: {
-              DEFAULT: '#007A33',
-              dark: '#005C26',
-              deep: '#00471D',
-              soft: '#EBF6EF',
-              border: '#B7DEC7',
+              DEFAULT: 'var(--theme-primary)',
+              dark: 'var(--theme-primary-dark)',
+              deep: 'var(--theme-primary-deep)',
+              soft: 'var(--theme-primary-soft)',
+              border: 'var(--theme-primary-border)',
             },
             srpGold: {
-              DEFAULT: '#EAAA00',
-              dark: '#C48D00',
-              soft: '#FDF7E4',
-              border: '#F3DC94',
+              DEFAULT: 'var(--theme-accent)',
+              dark: 'var(--theme-accent-dark)',
+              soft: 'var(--theme-accent-soft)',
+              border: 'var(--theme-accent-border)',
             },
           },
         },
@@ -35,6 +35,18 @@
     };
   </script>
   <style>
+    :root {
+      --theme-primary: #007A33;
+      --theme-primary-dark: #005C26;
+      --theme-primary-deep: #00471D;
+      --theme-primary-soft: #EBF6EF;
+      --theme-primary-border: #B7DEC7;
+      --theme-accent: #EAAA00;
+      --theme-accent-dark: #C48D00;
+      --theme-accent-soft: #FDF7E4;
+      --theme-accent-border: #F3DC94;
+    }
+
     /* Custom subtle scrollbars for Gantt timelines */
     .gantt-scroll::-webkit-scrollbar {
       height: 9px;
@@ -82,31 +94,51 @@
   <!-- Top Header Bar -->
   <header id="pageHeader" class="sticky top-0 z-50 bg-srpGreen border-b border-srpGreen-dark shadow-sm">
     <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
-      <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3.5">
-        <!-- Brand & External Link -->
-        <div class="flex flex-wrap items-center gap-3 sm:gap-4">
-          <div class="flex items-center gap-3">
-            <div>
-              <div class="flex items-center gap-2">
-                <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-srpGold" style='font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;'>
-                  SRP S&amp;A PROJECT CENTER
-                </h1>
+      <div class="flex flex-col gap-3">
+        <!-- Top Row: Brand, External Link & Color Selector -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <!-- Brand & External Link -->
+          <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+            <div class="flex items-center gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-srpGold" style='font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;'>
+                    SRP S&amp;A PROJECT CENTER
+                  </h1>
+                </div>
               </div>
             </div>
+
+            <!-- External Link to S&A Operation Center -->
+            <a
+              href="https://banixraharjo.github.io/SA_operation_center/index.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-white border border-white/20 text-xs font-bold hover:bg-white/20 transition"
+            >
+              <span>S&amp;A Operation Center</span>
+              <svg class="w-3.5 h-3.5 text-srpGold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14 3h7v7m0-7L10 14M5 5h4M5 5v14a2 2 0 002 2h10a2 2 0 002-2v-4" />
+              </svg>
+            </a>
           </div>
 
-          <!-- External Link to S&A Operation Center -->
-          <a
-            href="https://banixraharjo.github.io/SA_operation_center/index.html"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-white border border-white/20 text-xs font-bold hover:bg-white/20 transition"
-          >
-            <span>S&amp;A Operation Center</span>
-            <svg class="w-3.5 h-3.5 text-srpGold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M14 3h7v7m0-7L10 14M5 5h4M5 5v14a2 2 0 002 2h10a2 2 0 002-2v-4" />
-            </svg>
-          </a>
+          <!-- Color Selector (Top Right, Local per-user only) -->
+          <div class="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200 px-2.5 py-1.5 text-xs ml-auto">
+            <label for="themeSelect" class="font-semibold text-slate-500">Color:</label>
+            <select
+              id="themeSelect"
+              onchange="setTheme(this.value)"
+              class="font-bold text-srpGreen-dark bg-transparent focus:outline-none cursor-pointer"
+              title="Ubah tema warna (hanya untuk browser Anda)"
+            >
+              <option value="green-gold">Default</option>
+              <option value="purple-pink">Purple Pink</option>
+              <option value="black-neon">Black Green</option>
+              <option value="teal-salmon">Teal Salem</option>
+              <option value="cyan-magenta">Burgundy Blush</option>
+            </select>
+          </div>
         </div>
 
         <!-- Controls Toolbar -->
@@ -706,6 +738,7 @@
     // Constants, State & Core Helpers
     // -----------------------------------------------------------------------
     const STORAGE_KEY = 'srp_sa_project_center_2027_v1';
+    const THEME_STORAGE_KEY = 'srp_sa_theme_v1';
     const SB_CONFIG_KEY = 'srp_sa_supabase_config_v1';
     const SB_QUEUE_KEY = 'srp_sa_supabase_queue_v1';
     const DEFAULT_SUPABASE_URL = 'https://ewtbhsmhkspiareqojhh.supabase.co';
@@ -714,6 +747,64 @@
     const YEAR_START = new Date(Date.UTC(START_YEAR, 0, 1));
     const PRESET_CURRENCIES = ['USD', 'IDR', 'EUR', 'GBP', 'THB', 'VND', 'SGD', 'MYR'];
     const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    const THEMES = {
+      'green-gold': {
+        primary: '#007A33',
+        primaryDark: '#005C26',
+        primaryDeep: '#00471D',
+        primarySoft: '#EBF6EF',
+        primaryBorder: '#B7DEC7',
+        accent: '#EAAA00',
+        accentDark: '#C48D00',
+        accentSoft: '#FDF7E4',
+        accentBorder: '#F3DC94',
+      },
+      'purple-pink': {
+        primary: '#6D28D9',
+        primaryDark: '#5B21B6',
+        primaryDeep: '#4C1D95',
+        primarySoft: '#F5F3FF',
+        primaryBorder: '#DDD6FE',
+        accent: '#EC4899',
+        accentDark: '#BE185D',
+        accentSoft: '#FDF2F8',
+        accentBorder: '#FBCFE8',
+      },
+      'black-neon': {
+        primary: '#111827',
+        primaryDark: '#030712',
+        primaryDeep: '#000000',
+        primarySoft: '#F3F4F6',
+        primaryBorder: '#D1D5DB',
+        accent: '#22C55E',
+        accentDark: '#15803D',
+        accentSoft: '#F0FDF4',
+        accentBorder: '#BBF7D0',
+      },
+      'teal-salmon': {
+        primary: '#0F766E',
+        primaryDark: '#115E59',
+        primaryDeep: '#134E4A',
+        primarySoft: '#F0FDFA',
+        primaryBorder: '#99F6E4',
+        accent: '#FB7185',
+        accentDark: '#E11D48',
+        accentSoft: '#FFF1F2',
+        accentBorder: '#FECDD3',
+      },
+      'cyan-magenta': {
+        primary: '#881337',
+        primaryDark: '#701A35',
+        primaryDeep: '#4C0519',
+        primarySoft: '#FFF1F2',
+        primaryBorder: '#FECDD3',
+        accent: '#F472B6',
+        accentDark: '#DB2777',
+        accentSoft: '#FDF2F8',
+        accentBorder: '#FBCFE8',
+      },
+    };
 
     const COLOR_SWATCHES = [
       { name: 'SRP Green (7731)', hex: '#007A33' },
@@ -751,20 +842,6 @@
             subStages: [],
             updatedAt: '2026-12-01T00:00:00.000Z',
           },
-          {
-            id: 'st-d1-2',
-            name: 'Drafting & Technical Review',
-            owner: 'Rafi Pratama',
-            budget: 42000,
-            currency: 'USD',
-            startDate: '2027-03-22',
-            endDate: '2027-06-30',
-            color: '#EAAA00',
-            notes: 'Incorporate TAC revisions and publish release candidate.',
-            expanded: true,
-            subStages: [],
-            updatedAt: '2026-12-01T00:00:00.000Z',
-          },
         ],
       },
     ];
@@ -795,6 +872,20 @@
       },
     };
 
+    function formatCurrency(value, currencyCode = null) {
+      const num = Number(value) || 0;
+      const code = (currencyCode || state.currency || 'USD').toUpperCase();
+      try {
+        return new Intl.NumberFormat('en-US', {
+          style: 'currency',
+          currency: code,
+          maximumFractionDigits: 0,
+        }).format(num);
+      } catch {
+        return `${code} ${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(num)}`;
+      }
+    }
+
     function escapeHTML(str) {
       return String(str ?? '')
         .replace(/&/g, '&amp;')
@@ -823,17 +914,39 @@
       }, 3200);
     }
 
-    function formatCurrency(value, currencyCode = null) {
-      const num = Number(value) || 0;
-      const code = (currencyCode || state.currency || 'USD').toUpperCase();
+    function applyTheme(themeId) {
+      const id = THEMES[themeId] ? themeId : 'green-gold';
+      const t = THEMES[id];
+      const root = document.documentElement.style;
+      root.setProperty('--theme-primary', t.primary);
+      root.setProperty('--theme-primary-dark', t.primaryDark);
+      root.setProperty('--theme-primary-deep', t.primaryDeep);
+      root.setProperty('--theme-primary-soft', t.primarySoft);
+      root.setProperty('--theme-primary-border', t.primaryBorder);
+      root.setProperty('--theme-accent', t.accent);
+      root.setProperty('--theme-accent-dark', t.accentDark);
+      root.setProperty('--theme-accent-soft', t.accentSoft);
+      root.setProperty('--theme-accent-border', t.accentBorder);
+      const sel = document.getElementById('themeSelect');
+      if (sel) sel.value = id;
+    }
+
+    function setTheme(themeId) {
+      const id = THEMES[themeId] ? themeId : 'green-gold';
+      applyTheme(id);
       try {
-        return new Intl.NumberFormat('en-US', {
-          style: 'currency',
-          currency: code,
-          maximumFractionDigits: 0,
-        }).format(num);
+        localStorage.setItem(THEME_STORAGE_KEY, id);
+      } catch (err) {
+        console.warn('Failed to save theme:', err);
+      }
+    }
+
+    function loadTheme() {
+      try {
+        const saved = localStorage.getItem(THEME_STORAGE_KEY);
+        applyTheme(saved || 'green-gold');
       } catch {
-        return `${code} ${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(num)}`;
+        applyTheme('green-gold');
       }
     }
 
@@ -2432,7 +2545,7 @@
         console.warn('Failed to save initial state:', err);
       }
     }
-
+    loadTheme();
     loadState();
     renderApp();
     updateHeaderHeight();
